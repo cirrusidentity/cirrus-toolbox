@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cirrus Identity Toolbox</title>
+
+  <!-- Load Inter font cleanly from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN for rapid, responsive utility styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Configure Cirrus Identity Brand Tokens in Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            cirrus: {
+              primary: '#106EBC',    // Primary Brand Blue
+              secondary: '#579FD1',  // Secondary Accent Blue
+              navy: '#08385F',       // Deep Header / Heading Navy
+              surface: '#F1F4F8',    // Light Off-White Canvas Background
+              border: '#E2E8F0',     // Crisp Documentation Border
+              text: '#404040',       // Primary Body Off-Black
+              green: '#8BC646',      // Status / Tag Accent Green
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base technical documentation styling */
+    body {
+      background-color: #F1F4F8;
+      color: #404040;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle technical grid pattern in header for docs aesthetic */
+    .docs-header-bg {
+      background-color: #FFFFFF;
+      background-image: radial-gradient(#E2E8F0 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Smooth card elevation on hover */
+    .tool-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .tool-card:hover {
+      transform: translateY(-2px);
+      border-color: #579FD1;
+      box-shadow: 0 10px 25px -5px rgba(8, 56, 95, 0.08), 0 4px 10px -2px rgba(16, 110, 188, 0.05);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans">
+
+  <!-- =====================================================================
+       TOP NAVIGATION BAR (Matches docs.cirrusidentity.com clean bar)
+  ====================================================================== -->
+  <header class="bg-white border-b border-cirrus-border sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Brand Identity -->
+      <a href="#" class="flex items-center gap-3 group focus:outline-none">
+        <!-- Geometric Cirrus Cloud & Identity Node Mark -->
+        <div class="w-9 h-9 flex items-center justify-center">
+            <svg viewBox="0 0 100 100" width="36" height="36" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-9 h-9 shrink-0 block">
+              <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+            </svg>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="font-bold text-cirrus-navy text-lg tracking-tight">Cirrus Identity</span>
+        </div>
+      </a>
+
+      <!-- Minimal Documentation Reference Link -->
+      <nav class="flex items-center gap-5 text-sm">
+        <a href="https://www.cirrusidentity.com/talk-to-us" target="_blank" rel="noopener noreferrer"
+           class="text-slate-600 hover:text-cirrus-primary font-medium inline-flex items-center gap-1.5 transition-colors">
+          <span>Request Demo & Quote</span>
+          <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 00-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 00.75-.75v-4a.75.75 0 011.5 0v4A2.25 2.25 0 0112.75 17h-8.5A2.25 2.25 0 012 14.75v-8.5A2.25 2.25 0 014.25 4h5a.75.75 0 010 1.5h-5z" clip-rule="evenodd" />
+            <path fill-rule="evenodd" d="M6.194 12.753a.75.75 0 001.06.053L16.5 4.44v2.81a.75.75 0 001.5 0v-4.5a.75.75 0 00-.75-.75h-4.5a.75.75 0 000 1.5h2.553l-9.056 8.194a.75.75 0 00-.053 1.06z" clip-rule="evenodd" />
+          </svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       HERO / PAGE HEADER & QUICK FILTER CONTROLS
+  ====================================================================== -->
+  <section class="docs-header-bg border-b border-cirrus-border">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+      <div class="max-w-3xl">
+        <h1 class="text-2xl sm:text-3xl font-bold text-cirrus-navy tracking-tight">
+          Identity Toolbox
+        </h1>
+        <p class="mt-2 text-base text-cirrus-text leading-relaxed">
+          Interactive planning, architecture diagramming, and other tools for higher education & research teams considering (or already using!) Cirrus products.
+        </p>
+      </div>
+
+      <!-- Filter & Search Bar -->
+      <div class="mt-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Category Pills (Dynamically populated from TOOLS categories) -->
+        <div id="category-filters" class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter tools by category">
+          <!-- Pills rendered by JS -->
+        </div>
+
+        <!-- Lightweight Instant Search Input -->
+        <div class="relative w-full md:w-72">
+          <label for="tool-search" class="sr-only">Filter tools</label>
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+            <svg class="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+            </svg>
+          </div>
+          <input
+            type="search"
+            id="tool-search"
+            placeholder="Filter tools..."
+            class="block w-full rounded-lg border border-cirrus-border bg-white py-2 pl-9 pr-3 text-sm text-cirrus-navy placeholder-slate-400 focus:border-cirrus-primary focus:outline-none focus:ring-2 focus:ring-cirrus-primary/20 transition"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MAIN TOOL GRID CONTAINER
+  ====================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <!-- Result summary & active filter indicator -->
+    <div class="flex items-center justify-between mb-5 text-xs font-medium text-slate-500">
+      <span id="results-count">Showing all tools</span>
+      <button id="reset-filters-btn" type="button" class="hidden text-cirrus-primary hover:text-cirrus-navy underline">
+        Reset filters
+      </button>
+    </div>
+
+    <!-- Responsive Cards Grid -->
+    <div id="tools-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Tool cards injected automatically from the TOOLS array below -->
+    </div>
+
+    <!-- Empty State (Shown only if search/filter matches zero tools) -->
+    <div id="empty-state" class="hidden bg-white rounded-xl border border-cirrus-border p-10 text-center">
+      <p class="text-cirrus-navy font-semibold text-base">No matching tools found</p>
+      <p class="text-sm text-slate-500 mt-1">Try clearing your search term or selecting "All Tools".</p>
+      <button type="button" onclick="resetFilters()" class="mt-4 inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium bg-cirrus-primary text-white hover:bg-cirrus-navy transition-colors">
+        Show All Tools
+      </button>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       MINIMAL FOOTER
+  ====================================================================== -->
+  <footer class="bg-white border-t border-cirrus-border mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        &copy; <span id="copyright-year"></span> Cirrus Identity
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="https://docs.cirrusidentity.com" target="_blank" rel="noopener noreferrer" class="hover:text-cirrus-primary transition-colors">Documentation</a>
+        <span class="text-slate-300">|</span>
+        <a href="https://www.cirrusidentity.com" target="_blank" rel="noopener noreferrer" class="hover:text-cirrus-primary transition-colors">cirrusidentity.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       HUMAN-MAINTAINABLE TOOL REGISTRY & RENDERING SCRIPT
+       =====================================================================
+       HOW TO ADD, EDIT, OR REMOVE TOOLS:
+       1. Locate the `TOOLS` array directly below.
+       2. Each object represents one card on the page with these fields:
+          - title:       (String)  Card heading
+          - category:    (String)  Filter tab name (new categories auto-create filter pills!)
+          - badge:       (String)  Short status/type tag (e.g., "Interactive", "Planner", "Demo")
+          - badgeStyle:  (String)  "blue" | "green" | "neutral"
+          - description: (String)  Concise 1–2 sentence summary
+          - url:         (String)  Destination link (relative path or full https:// URL)
+          - openNewTab:  (Boolean) true to open in a new tab, false for same tab
+          - icon:        (String)  Icon key: "diagram" | "planner" | "protocol" | "api" | "ux" | "wrench"
+       3. To remove a tool: delete or comment out its `{ ... },` block.
+  ====================================================================== -->
+  <script>
+    const TOOLS = [
+      {
+        title: "Architecture Designer",
+        category: "Architecture",
+        badge: "Diagramming",
+        badgeStyle: "blue",
+        description: "Interactive diagramming canvas for mapping Cirrus Identity products alongside customer authentication providers & applications.",
+        url: "architecture.html",
+        openNewTab: false,
+        icon: "diagram"
+      },
+      {
+        title: "Guest Migration Planner",
+        category: "Migration",
+        badge: "Project Planning",
+        badgeStyle: "blue",
+        description: "Interactive walkthrough for moving guest, alumni, & retiree cohorts to Cirrus Managed Identities, OrgBrandedID, & Cirrus Proxy.",
+        url: "guest-migration.html",
+        openNewTab: false,
+        icon: "planner"
+      },
+      {
+        title: "Identity Decoder",
+        category: "Troubleshooting",
+        badge: "Community Offering",
+        badgeStyle: "green",
+        description: "Paste a SAML assertion, JWT, query string, URL, or HTTP log line. This tool will figure it out and try to explain it.",
+        url: "https://samlguy.com",
+        openNewTab: true,
+        icon: "wrench"
+      }
+
+      /* -------------------------------------------------------------------
+       * EXAMPLE NEW TOOL TEMPLATE (Uncomment & customize to add a new tool):
+       * -------------------------------------------------------------------
+      ,{
+        title: "MFA Step-Up Policy Simulator",
+        category: "Protocol & API Demos",
+        badge: "Simulator",
+        badgeStyle: "blue",
+        description: "Test conditional MFA context signaling between campus IdPs and Cirrus Proxy.",
+        url: "https://tools.cirrusidentity.com/mfa-simulator",
+        openNewTab: true,
+        icon: "wrench"
+      }
+      */
+    ];
+
+    // =====================================================================
+    // CLEAN INLINE SVG ICON LIBRARY (No external icon font dependencies)
+    // =====================================================================
+    const ICONS = {
+      diagram: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"/><path d="M12 14v1"/></svg>`,
+      planner: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>`,
+      protocol: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><path d="M7 12h10"/><path d="m14 9 3 3-3 3"/></svg>`,
+      api: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>`,
+      ux: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><circle cx="7" cy="6.5" r="0.8" fill="currentColor"/><circle cx="10" cy="6.5" r="0.8" fill="currentColor"/><path d="M8 14h8"/></svg>`,
+      wrench: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`
+    };
+
+    // =====================================================================
+    // UI STATE & RENDERING LOGIC
+    // =====================================================================
+    let activeCategory = "All Tools";
+    let searchQuery = "";
+
+    const gridEl = document.getElementById("tools-grid");
+    const filtersEl = document.getElementById("category-filters");
+    const searchInputEl = document.getElementById("tool-search");
+    const resultsCountEl = document.getElementById("results-count");
+    const resetBtnEl = document.getElementById("reset-filters-btn");
+    const emptyStateEl = document.getElementById("empty-state");
+
+    // Derive unique categories automatically from TOOLS array
+    function getCategories() {
+      const unique = new Set(TOOLS.map(t => t.category));
+      return ["All Tools", ...Array.from(unique)];
+    }
+
+    // Badge color helper matching Cirrus brand palette
+    function getBadgeClasses(style) {
+      switch (style) {
+        case "green":
+          return "bg-[#8BC646]/15 text-[#49721B] border-[#8BC646]/40";
+        case "blue":
+          return "bg-[#106EBC]/10 text-[#106EBC] border-[#106EBC]/25";
+        default:
+          return "bg-slate-100 text-slate-600 border-slate-200";
+      }
+    }
+
+    // Render Category Filter Pills
+    function renderCategoryPills() {
+      const categories = getCategories();
+      filtersEl.innerHTML = categories.map(cat => {
+        const isActive = cat === activeCategory;
+        const baseClasses = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors cursor-pointer select-none";
+        const activeClasses = isActive
+          ? "bg-cirrus-primary text-white border-cirrus-primary shadow-sm"
+          : "bg-white text-slate-600 border-cirrus-border hover:border-cirrus-secondary hover:text-cirrus-navy";
+
+        return `
+          <button
+            type="button"
+            role="tab"
+            aria-selected="${isActive}"
+            data-category="${cat}"
+            class="${baseClasses} ${activeClasses}"
+          >
+            ${cat}
+          </button>
+        `;
+      }).join("");
+
+      // Attach click handlers
+      filtersEl.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeCategory = btn.getAttribute("data-category");
+          renderCategoryPills();
+          renderTools();
+        });
+      });
+    }
+
+    // Render Filtered Tool Cards
+    function renderTools() {
+      const query = searchQuery.trim().toLowerCase();
+
+      const filtered = TOOLS.filter(tool => {
+        const matchesCategory = activeCategory === "All Tools" || tool.category === activeCategory;
+        const matchesSearch = !query ||
+          tool.title.toLowerCase().includes(query) ||
+          tool.description.toLowerCase().includes(query) ||
+          tool.category.toLowerCase().includes(query) ||
+          (tool.badge && tool.badge.toLowerCase().includes(query));
+        return matchesCategory && matchesSearch;
+      });
+
+      // Update results metadata bar
+      const isFiltered = activeCategory !== "All Tools" || query.length > 0;
+      resultsCountEl.textContent = isFiltered
+        ? `Showing ${filtered.length} of ${TOOLS.length} tools`
+        : `Showing all ${TOOLS.length} tools`;
+      resetBtnEl.classList.toggle("hidden", !isFiltered);
+
+      // Handle empty state
+      if (filtered.length === 0) {
+        gridEl.innerHTML = "";
+        gridEl.classList.add("hidden");
+        emptyStateEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyStateEl.classList.add("hidden");
+      gridEl.classList.remove("hidden");
+
+      gridEl.innerHTML = filtered.map(tool => {
+        const iconSvg = ICONS[tool.icon] || ICONS.wrench;
+        const badgeClasses = getBadgeClasses(tool.badgeStyle);
+        const targetAttr = tool.openNewTab ? `target="_blank" rel="noopener noreferrer"` : "";
+
+        return `
+          <a href="${tool.url}" ${targetAttr}
+             class="tool-card group bg-white rounded-xl border border-cirrus-border p-6 flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-cirrus-primary">
+            <div>
+              <!-- Card Top Row: Icon & Metadata Badge -->
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="w-10 h-10 rounded-lg bg-cirrus-surface border border-cirrus-border text-cirrus-primary flex items-center justify-center group-hover:bg-cirrus-primary group-hover:text-white group-hover:border-cirrus-primary transition-colors">
+                  ${iconSvg}
+                </div>
+                ${tool.badge ? `
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${badgeClasses}">
+                    ${tool.badge}
+                  </span>
+                ` : ""}
+              </div>
+
+              <!-- Category Eyebrow -->
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-cirrus-secondary mb-1">
+                ${tool.category}
+              </div>
+
+              <!-- Tool Title -->
+              <h2 class="text-base sm:text-lg font-semibold text-cirrus-navy group-hover:text-cirrus-primary transition-colors leading-snug">
+                ${tool.title}
+              </h2>
+
+              <!-- Concise Description -->
+              <p class="mt-2 text-sm text-cirrus-text leading-relaxed">
+                ${tool.description}
+              </p>
+            </div>
+
+            <!-- Card Footer Action -->
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-medium text-cirrus-primary">
+              <span>Launch tool</span>
+              <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd" />
+              </svg>
+            </div>
+          </a>
+        `;
+      }).join("");
+    }
+
+    // Reset all active filters
+    function resetFilters() {
+      activeCategory = "All Tools";
+      searchQuery = "";
+      searchInputEl.value = "";
+      renderCategoryPills();
+      renderTools();
+    }
+
+    // Event listeners
+    searchInputEl.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderTools();
+    });
+
+    resetBtnEl.addEventListener("click", resetFilters);
+
+    // Initialize page
+    document.getElementById("copyright-year").textContent = new Date().getFullYear();
+    renderCategoryPills();
+    renderTools();
+  </script>
+</body>
+</html>

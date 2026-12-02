@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cirrus Identity Migration Planner</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN & Cirrus Identity Design Tokens -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cirrus: {
+              primary: '#106EBC',
+              secondary: '#579FD1',
+              dark: '#08385F',
+              bg: '#F1F4F8',
+              ink: '#404040',
+              green: '#8BC646'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Minimal Print & SVG Animation Rules -->
+  <style>
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+    .flow-line {
+      stroke: #106EBC;
+      stroke-width: 2;
+      stroke-dasharray: 5 5;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    .flow-line-muted {
+      stroke: #64748B;
+      stroke-width: 1.75;
+      stroke-dasharray: 4 4;
+      animation: dashFlow 1.5s linear infinite;
+    }
+
+    #print-document {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.45in;
+      }
+      html, body {
+        background: #FFFFFF !important;
+        color: #1F2937 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #app-shell {
+        display: none !important;
+      }
+      #print-document {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-cirrus-bg text-cirrus-ink font-sans antialiased selection:bg-cirrus-primary selection:text-white">
+
+  <!-- =========================================================================
+       INTERACTIVE WEB APPLICATION SHELL (#app-shell)
+       ========================================================================= -->
+  <div id="app-shell" class="min-h-screen flex flex-col">
+
+    <!-- Compact Top Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3 min-w-0">
+            <svg viewBox="0 0 100 100" width="36" height="36" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-9 h-9 shrink-0 block">
+              <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+            </svg>
+          <div class="min-w-0">
+              <div class="flex items-center gap-2.5">
+                <span class="font-bold text-xl tracking-tight text-slate-900">Cirrus Identity</span>
+                <span class="text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-lg">
+                  Guest Migration Planner
+                </span>
+              </div>
+          </div>
+        </div>
+
+        <!-- Organization Name Input + Executive Print Trigger -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2 bg-cirrus-bg border border-slate-200 focus-within:border-cirrus-primary focus-within:bg-white rounded-lg px-3 py-1.5 transition">
+            <label id="ui-org-label" for="org-name-input" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              Organization
+            </label>
+            <input
+              id="org-name-input"
+              type="text"
+              class="bg-transparent border-0 text-sm font-semibold text-cirrus-dark placeholder-slate-400 focus:outline-none w-44 sm:w-52"
+              placeholder="Cascade State University"
+              oninput="handleOrgChange(this.value)"
+            />
+          </div>
+
+          <button
+            type="button"
+            onclick="triggerExecutivePrint()"
+            class="inline-flex items-center gap-2 bg-cirrus-primary hover:bg-cirrus-dark text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            <span id="ui-top-print-btn">Print Executive Summary</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Progressive Stepper Bar -->
+      <div class="bg-slate-50/90 border-t border-slate-200/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 overflow-x-auto">
+          <nav id="stepper-bar" aria-label="Walkthrough Steps" class="flex items-center gap-2 min-w-max"></nav>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+      <div id="workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN: Active Step Decision Card (or Full Summary Recap) -->
+        <section id="left-stage" class="lg:col-span-5 flex flex-col gap-4 min-w-0"></section>
+
+        <!-- RIGHT COLUMN: Live Architecture Diagram & Required Products -->
+        <aside id="right-stage" class="lg:col-span-7 flex flex-col gap-4 min-w-0">
+
+          <!-- Live Inline SVG Architecture Diagram -->
+          <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h2 id="diagram-card-title" class="text-sm font-bold text-cirrus-dark truncate">
+                  Target Architecture — Cascade State University
+                </h2>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-cirrus-primary border border-sky-200 shrink-0">
+                <span class="w-2 h-2 rounded-full bg-cirrus-green"></span>
+                <span id="diagram-topology-pill">Single Cirrus Proxy</span>
+              </span>
+            </div>
+
+            <div class="p-4 overflow-x-auto bg-white">
+              <svg viewBox="0 0 840 296" class="w-full min-w-[660px] h-auto block" role="img" aria-label="Cirrus Identity Migration Architecture Diagram">
+                <defs>
+                  <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#106EBC" />
+                  </marker>
+                  <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" />
+                  </marker>
+                </defs>
+
+                <!-- LEFT ZONE: External Populations & Legacy Enterprise IAM -->
+                <rect x="10" y="14" width="214" height="166" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3" />
+                <text x="22" y="39" fill="#08385F" font-size="12" font-weight="700">External Populations</text>
+                <g id="svg-cohorts-group"></g>
+
+                <rect x="10" y="192" width="214" height="90" rx="8" fill="#FAFBFD" stroke="#CBD5E1" stroke-dasharray="4 3" stroke-width="1.25" />
+                <text x="22" y="211" fill="#64748B" font-size="10" font-weight="700">ENTERPRISE IAM</text>
+                <text id="svg-idp-name" x="22" y="229" fill="#08385F" font-size="12" font-weight="700">Microsoft Entra ID</text>
+                <text x="22" y="246" fill="#475569" font-size="10.5">Goal: Source attributes migrated;</text>
+                <text x="22" y="261" fill="#475569" font-size="10.5">external accounts retired.</text>
+
+                <!-- Animated Arrows -->
+                <line x1="224" y1="92" x2="266" y2="92" class="flow-line" marker-end="url(#arrow-blue)" />
+                <line x1="224" y1="238" x2="280" y2="238" class="flow-line-muted" marker-end="url(#arrow-slate)" />
+
+                <!-- CENTER ZONE: Cirrus Identity Cloud -->
+                <rect x="272" y="14" width="332" height="268" rx="10" fill="#EBF4FC" stroke="#106EBC" stroke-width="1.5" />
+                <text x="286" y="39" fill="#08385F" font-size="12.5" font-weight="700">Cirrus Identity Cloud</text>
+
+                <!-- Single Cirrus Proxy (Uniform 12px bold navy title + 10.5px slate subtitle) -->
+                <g id="svg-proxy-single">
+                  <rect x="286" y="62" width="304" height="52" rx="7" fill="#FFFFFF" stroke="#106EBC" stroke-width="1.3" />
+                  <rect x="286" y="62" width="5" height="52" rx="2" fill="#106EBC" />
+                  <text x="301" y="83" fill="#08385F" font-size="12" font-weight="700">Cirrus Proxy (Shared Instance)</text>
+                  <text x="301" y="100" fill="#475569" font-size="10.5" font-weight="400">Adapts SSO for all external cohorts &amp; apps</text>
+                </g>
+
+                <!-- Segmented Cirrus Proxies (Uniform 12px bold navy title + 10.5px slate subtitle) -->
+                <g id="svg-proxy-segmented" class="hidden">
+                  <rect x="286" y="62" width="147" height="52" rx="6" fill="#FFFFFF" stroke="#106EBC" stroke-width="1.3" />
+                  <text x="295" y="83" fill="#08385F" font-size="12" font-weight="700">Proxy 1: Alumni/Guest</text>
+                  <text x="295" y="100" fill="#475569" font-size="10.5" font-weight="400">General external portals</text>
+
+                  <rect x="443" y="62" width="147" height="52" rx="6" fill="#FFFFFF" stroke="#106EBC" stroke-width="1.3" />
+                  <text x="452" y="83" fill="#08385F" font-size="12" font-weight="700">Proxy 2: Retirees/HR</text>
+                  <text x="452" y="100" fill="#475569" font-size="10.5" font-weight="400">Tax / W-2 &amp; HR apps</text>
+                </g>
+
+                <!-- OrgBrandedID Box -->
+                <rect x="286" y="126" width="147" height="70" rx="7" fill="#FFFFFF" stroke="#8BC646" stroke-width="1.4" />
+                <text x="296" y="146" fill="#08385F" font-size="12" font-weight="700">OrgBrandedID</text>
+                <text x="296" y="163" fill="#3B6214" font-size="10.5" font-weight="600">Core</text>
+                <text x="296" y="180" fill="#475569" font-size="10.5" font-weight="400">Branded Sign-In</text>
+
+                <!-- Cirrus Gateway Box -->
+                <g id="svg-gateway-group">
+                  <rect id="svg-gw-rect" x="443" y="126" width="147" height="70" rx="7" fill="#FFFFFF" stroke="#8BC646" stroke-width="1.4" />
+                  <text id="svg-gw-title" x="453" y="146" fill="#08385F" font-size="12" font-weight="700">Cirrus Gateway</text>
+                  <text id="svg-gw-state" x="453" y="163" fill="#3B6214" font-size="10.5" font-weight="600">Social Login: ON</text>
+                  <text id="svg-gw-provs" x="453" y="180" fill="#475569" font-size="10.5" font-weight="400">Google, MS, LinkedIn</text>
+                </g>
+
+                <!-- Cirrus Managed Identities Box (Clean, concise text well within border) -->
+                <rect x="286" y="208" width="304" height="60" rx="7" fill="#08385F" />
+                <text x="304" y="230" fill="#FFFFFF" font-size="12" font-weight="700">Cirrus Managed Identities</text>
+                <text x="304" y="248" fill="#E2E8F0" font-size="10.5" font-weight="500">Directory &amp; Credential Linking</text>
+
+                <!-- SSO Arrow to Target Apps -->
+                <line x1="604" y1="92" x2="642" y2="92" class="flow-line" marker-end="url(#arrow-blue)" />
+
+                <!-- RIGHT ZONE: Target Applications -->
+                <rect x="648" y="14" width="182" height="268" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3" />
+                <text x="660" y="39" fill="#08385F" font-size="12" font-weight="700">Target Applications</text>
+
+                <g id="svg-apps-single">
+                  <rect x="660" y="70" width="158" height="122" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+                  <text x="670" y="94" fill="#08385F" font-size="11.5" font-weight="700">All External Apps</text>
+                  <text x="670" y="112" fill="#475569" font-size="10.5">• Alumni &amp; event portals</text>
+                  <text x="670" y="129" fill="#475569" font-size="10.5">• Guest &amp; partner tools</text>
+                  <text x="670" y="146" fill="#475569" font-size="10.5">• Retiree tax / W-2 &amp; HR</text>
+                  <text x="670" y="174" fill="#106EBC" font-size="10" font-weight="600">Routed via Shared Proxy</text>
+                </g>
+
+                <g id="svg-apps-segmented" class="hidden">
+                  <rect x="660" y="74" width="158" height="56" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+                  <text x="670" y="93" fill="#08385F" font-size="11" font-weight="700">Alumni &amp; Guest Apps</text>
+                  <text x="670" y="109" fill="#475569" font-size="10">Portals, LMS &amp; partner apps</text>
+                  <text x="670" y="122" fill="#106EBC" font-size="9.5" font-weight="600">Connected to Proxy 1</text>
+
+                  <rect x="660" y="140" width="158" height="56" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+                  <text x="670" y="159" fill="#08385F" font-size="11" font-weight="700">Retiree / Tax &amp; HR</text>
+                  <text x="670" y="175" fill="#475569" font-size="10">W-2 forms &amp; benefits</text>
+                  <text x="670" y="188" fill="#106EBC" font-size="9.5" font-weight="600">Connected to Proxy 2</text>
+                </g>
+
+                <rect x="660" y="208" width="158" height="60" rx="6" fill="#F1F4F8" stroke="#CBD5E1" />
+                <text x="670" y="227" fill="#08385F" font-size="11" font-weight="700">SAML / OIDC / CAS</text>
+                <text x="670" y="244" fill="#475569" font-size="10">Apps have standard-based</text>
+                <text x="670" y="258" fill="#475569" font-size="10">trust with Cirrus Proxy.</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Compact Cirrus Products Needed Card -->
+          <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-cirrus-dark">Cirrus Products in Scope</h2>
+              <span id="products-scope-badge" class="text-xs font-semibold text-slate-500">4 Products Active</span>
+            </div>
+            <div id="live-products-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       DEDICATED EXECUTIVE PRINT SUMMARY (#print-document)
+       Hidden on screen; completely replaces #app-shell during print/PDF export
+       ========================================================================= -->
+  <article id="print-document" class="max-w-4xl mx-auto text-slate-800" aria-label="Executive Migration Summary">
+    <!-- Formal Executive Header -->
+    <div class="flex items-end justify-between border-b-2 border-cirrus-primary pb-3 mb-4">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-cirrus-primary">
+          Cirrus Identity &bull; External Population Migration Brief
+        </div>
+        <h1 class="text-xl font-bold text-cirrus-dark leading-tight mt-0.5">
+          Migration Architecture &amp; Project Overview
+        </h1>
+      </div>
+      <div class="text-right text-xs text-slate-600 leading-snug">
+        <div><strong id="print-org-name" class="text-cirrus-dark text-sm">Cascade State University</strong></div>
+        <div>Date: <span id="print-date"></span></div>
+      </div>
+    </div>
+
+    <!-- Section 1: 2x2 Environment Decisions Summary -->
+    <section class="mb-4 break-inside-avoid">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-cirrus-dark border-b border-slate-200 pb-1 mb-2.5">
+        1. Environment Decisions Summary
+      </h2>
+      <div id="print-decisions-grid" class="grid grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- Section 2: End-to-End Architecture Flow Strip -->
+    <section class="mb-4 break-inside-avoid">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-cirrus-dark border-b border-slate-200 pb-1 mb-2.5">
+        2. End-to-End Login &amp; Migration Flow
+      </h2>
+      <div class="grid grid-cols-11 items-stretch gap-1.5">
+        <div class="col-span-3 border border-slate-300 rounded-md p-2.5 bg-white">
+          <div class="text-xs font-bold text-cirrus-dark mb-1">External Users &amp; Source IAM</div>
+          <div id="print-arch-left" class="text-[11px] text-slate-600 leading-snug"></div>
+        </div>
+        <div class="col-span-1 flex items-center justify-center text-base font-bold text-cirrus-primary">&rarr;</div>
+        <div class="col-span-4 border-2 border-cirrus-primary rounded-md p-2.5 bg-sky-50">
+          <div class="text-xs font-bold text-cirrus-dark mb-1">Cirrus Identity Cloud</div>
+          <div id="print-arch-center" class="text-[11px] text-slate-700 leading-snug"></div>
+        </div>
+        <div class="col-span-1 flex items-center justify-center text-base font-bold text-cirrus-primary">&rarr;</div>
+        <div class="col-span-2 border border-slate-300 rounded-md p-2.5 bg-white">
+          <div class="text-xs font-bold text-cirrus-dark mb-1">Target Apps</div>
+          <div id="print-arch-right" class="text-[11px] text-slate-600 leading-snug"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Required Cirrus Products & Scope -->
+    <section class="mb-4 break-inside-avoid">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-cirrus-dark border-b border-slate-200 pb-1 mb-2.5">
+        3. Required Cirrus Products &amp; Scope
+      </h2>
+      <table class="w-full border-collapse text-xs">
+        <thead>
+          <tr class="bg-cirrus-bg text-cirrus-dark">
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold w-1/4">Product</th>
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold w-1/6">Inclusion</th>
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold">Role &amp; Deployment Scope</th>
+          </tr>
+        </thead>
+        <tbody id="print-products-tbody"></tbody>
+      </table>
+    </section>
+
+    <!-- Section 4: 4-Phase High-Level Project Outline -->
+    <section class="mb-3 break-inside-avoid">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-cirrus-dark border-b border-slate-200 pb-1 mb-2.5">
+        4. High-Level Project Outline
+      </h2>
+      <table class="w-full border-collapse text-xs">
+        <thead>
+          <tr class="bg-cirrus-bg text-cirrus-dark">
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold w-1/4">Phase</th>
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold w-1/2">Key Activities &amp; Milestones</th>
+            <th class="border border-slate-300 px-2.5 py-1.5 text-left font-bold w-1/4">Ownership</th>
+          </tr>
+        </thead>
+        <tbody id="print-phases-tbody"></tbody>
+      </table>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 pt-2 flex items-center justify-between text-[10px] text-slate-500">
+      <span>Cirrus Identity &bull; docs.cirrusidentity.com</span>
+    </footer>
+  </article>
+
+  <!-- =========================================================================
+       CENTRALIZED COPY & CONFIGURATION + APPLICATION LOGIC
+       ========================================================================= -->
+  <script>
+    /**
+     * =========================================================================
+     * APP_CONFIG — SINGLE SOURCE OF TRUTH FOR ALL COPY, OPTIONS & PRODUCT SCOPE
+     * Edit titles, descriptions, SE prompts, options, products, or phases here
+     * without touching HTML markup or rendering functions.
+     * =========================================================================
+     */
+    const APP_CONFIG = {
+      meta: {
+        appTitle: 'Cirrus Identity',
+        orgLabel: 'Organization',
+        defaultOrgName: 'Cascade State University',
+        orgPlaceholder: 'Cascade State University',
+        buttons: {
+          back: '← Back',
+          nextPrefix: 'Next:',
+          reviewSummary: 'Review & Print Summary →',
+          printExecutive: 'Print Executive Summary',
+          startOver: 'Start Over',
+          editStep: 'Edit'
+        }
+      },
+
+      steps: [
+        {
+          id: 'populations',
+          shortTitle: 'Populations & IAM',
+          title: '1. External Populations & Current IAM',
+          subtitle: 'Identify which cohorts are moving out of your enterprise IAM directory and where those accounts live today.',
+          seTip: 'Which external populations currently consume enterprise directory seats, licenses, or helpdesk resets?',
+          cohorts: [
+            {
+              id: 'alumni',
+              label: 'Alumni',
+              description: 'Graduates accessing alumni portals, transcripts, giving, tax statements, and lifelong services.',
+              defaultSelected: true
+            },
+            {
+              id: 'guests',
+              label: 'Guests & Affiliates',
+              description: 'Contractors, visiting researchers, sponsored guests, and external partners.',
+              defaultSelected: true
+            },
+            {
+              id: 'retirees',
+              label: 'Retirees & Former Employees',
+              description: 'Separated staff accessing tax statements, pension, and other HR benefit portals.',
+              defaultSelected: true
+            }
+          ],
+          idpFieldLabel: 'Current Enterprise Authentication Provider (IdP)',
+          idps: [
+            'Microsoft Entra ID',
+            'Okta',
+            'Shibboleth / LDAP',
+            'ADFS',
+            'Ping / ForgeRock',
+            'Custom / Other'
+          ]
+        },
+
+        {
+          id: 'proxy',
+          shortTitle: 'Cirrus Proxy',
+          title: '2. Cirrus Proxy Topology',
+          subtitle: 'Every migration routes external sign-ins through a Cirrus Proxy. Decide whether one shared Proxy or segmented Proxies fit your applications.',
+          seTip: 'Target applications must integrate with a Cirrus Proxy before guest cohorts can be migrated.',
+          prerequisiteCallout: {
+            title: 'Mandatory Architecture Prerequisite',
+            body: 'Cirrus Proxy is required for every migration scenario.'
+          },
+          options: [
+            {
+              id: 'single',
+              title: 'Single Cirrus Proxy (Shared)',
+              description: 'One shared Cirrus Proxy instance adapts SSO for all selected external cohorts and their target applications.',
+              summaryLabel: 'Single Cirrus Proxy (Shared)'
+            },
+            {
+              id: 'segmented',
+              title: 'Segmented Proxies (By Population)',
+              description: 'Separate Cirrus Proxy instances isolate cohorts—e.g., Proxy 1 for Alumni & Guests, Proxy 2 for Retirees / Terminated Employees accessing a tax or HR portal.',
+              summaryLabel: 'Segmented Proxies (By Population)'
+            }
+          ]
+        },
+
+        {
+          id: 'signin',
+          shortTitle: 'Sign-In Experience',
+          title: '3. Sign-In Experience',
+          subtitle: 'OrgBrandedID powers the core branded external/guest login experience. Optionally pair it with Cirrus Gateway for social login.',
+          seTip: 'Confirm whether users should be able to sign in with existing Google, Apple, Microsoft, or LinkedIn credentials alongside institutional username/password or Email OTP.',
+          coreProduct: {
+            title: 'OrgBrandedID',
+            badge: 'Core',
+            description: 'Hosted institutional sign-in UI, self-service registration, Email OTP / MFA verification, and password recovery.'
+          },
+          optionalProduct: {
+            title: 'Cirrus Gateway',
+            badge: 'Optional Add-On',
+            description: 'Enables external populations to sign in using existing social identity providers alongside OrgBrandedID.',
+            toggleLabel: 'Include Cirrus Gateway (Social Login)',
+            providersLabel: 'Select Social Login Providers',
+            providers: [
+              { id: 'Google', label: 'Google', defaultSelected: true },
+              { id: 'Apple', label: 'Apple', defaultSelected: false },
+              { id: 'Microsoft', label: 'Microsoft', defaultSelected: true },
+              { id: 'LinkedIn', label: 'LinkedIn', defaultSelected: false }
+            ]
+          }
+        },
+
+        {
+          id: 'transition',
+          shortTitle: 'Transition & Review',
+          title: '4. Account Transition Strategy',
+          subtitle: 'Choose how existing users activate their new accounts before your legacy enterprise guest accounts are retired.',
+          seTip: 'Self-service claiming typically lowers helpdesk volume because users verify a known identifier (email or campus/employee ID) on demand when they next sign in.',
+          options: [
+            {
+              id: 'preprovisioned',
+              title: 'Pre-Provisioned / Invite Cutover (Recommended)',
+              description: 'Accounts are bulk-loaded into Cirrus Managed Identities and users receive a guided activation invite prior to retiring old enterprise accounts.',
+              summaryLabel: 'Pre-Provisioned / Invite Cutover'
+            },
+            {
+              id: 'claiming',
+              title: 'Self-Service Account Claiming ',
+              description: 'Users verify their email or legacy identifier once during sign-in to claim their account and set credentials.',
+              summaryLabel: 'Self-Service Account Claiming'
+            }
+          ]
+        }
+      ],
+
+      products: {
+        managedIdentities: {
+          name: 'Managed Identities',
+          category: 'Core',
+          pricingNote: 'Priced Per Organization',
+          getScope: (s) => `Directory & Credential Linking`,
+          getDescription: (s) =>
+            `Cloud directory & credential linking environment for your external users outside ${s.idp}.`
+        },
+        cirrusProxy: {
+          name: 'Cirrus Proxy',
+          category: 'Core',
+          pricingNote: 'Priced Per Instance',
+          getScope: (s) => (s.proxyTopology === 'segmented' ? '2+ Segmented Proxy Instances' : '1 Shared Proxy Instance'),
+          getDescription: (s) =>
+            s.proxyTopology === 'segmented'
+              ? 'Segmented Proxies isolating Alumni & Guests from Retirees & Former Employees.'
+              : 'Shared Proxy sitting between external populations & target applications.'
+        },
+        orgBrandedId: {
+          name: 'OrgBrandedID',
+          category: 'Core',
+          pricingNote: 'Included Core Service',
+          getScope: () => 'Branded Sign-In & Account Recovery',
+          getDescription: () =>
+            'Institution-branded authentication, self-service registration, & credential recovery.'
+        },
+        cirrusGateway: {
+          name: 'Cirrus Gateway',
+          category: 'Optional',
+          pricingNote: 'Optional Add-On',
+          getScope: (s) => (s.gatewayEnabled ? `Enabled (${s.providers.join(', ') || 'Select providers'})` : 'Not Enabled'),
+          getDescription: (s) =>
+            s.gatewayEnabled
+              ? `Federated social login supporting ${formatList(s.providers)} alongside OrgBrandedID.`
+              : 'Optional social login federation; can be added later without re-integrating applications.'
+        }
+      },
+
+      phases: [
+        {
+          id: 'phase-1',
+          code: 'Phase 1',
+          title: 'Discovery & Proxy Foundation',
+          duration: 'Weeks 1–2',
+          owner: 'Cirrus Customer Success + Customer IAM',
+          getDescription: (s) =>
+            s.proxyTopology === 'segmented'
+              ? `Provision segmented Cirrus Proxy instances (Proxy 1 for Alumni & Guests; Proxy 2 for Retirees / Tax & HR) and finalize attribute mappings from ${s.idp}.`
+              : `Provision the shared Cirrus Proxy instance and finalize identity attribute mappings from ${s.idp}.`
+        },
+        {
+          id: 'phase-2',
+          code: 'Phase 2',
+          title: 'Application Integration',
+          duration: 'Weeks 2–4',
+          owner: 'Customer App Owners + Cirrus Customer Success',
+          getDescription: (s) =>
+            s.proxyTopology === 'segmented'
+              ? 'Integrate target SAML, OIDC, and CAS applications with their assigned Cirrus Proxy first so external login routing is in place prior to account cutover.'
+              : 'Integrate target SAML, OIDC, and CAS applications with the shared Cirrus Proxy first so external login routing is established prior to account cutover.'
+        },
+        {
+          id: 'phase-3',
+          code: 'Phase 3',
+          title: 'Managed Identities & Sign-In Setup',
+          duration: 'Weeks 4–6',
+          owner: 'Cirrus Customer Success + Customer IAM & Comms Teams',
+          getDescription: (s) => {
+            const gwNote = s.gatewayEnabled
+              ? `, Cirrus Gateway social login (${formatList(s.providers)}),`
+              : '';
+            return `Configure Cirrus Managed Identities schema, OrgBrandedID institutional branding and MFA/recovery policies${gwNote} and end-user communications.`;
+          }
+        },
+        {
+          id: 'phase-4',
+          code: 'Phase 4',
+          title: 'Pilot, Cutover & Enterprise Cleanup',
+          duration: 'Weeks 6–8',
+          owner: 'Customer IAM & Help Desk',
+          getDescription: (s) => {
+            const methodText =
+              s.transitionMode === 'claiming'
+                ? `roll out self-service account claiming for ${formatList(s.cohortLabels)}`
+                : `bulk-load ${formatList(s.cohortLabels)} and send guided activation invites`;
+            return `Validate end-to-end login with a pilot group, ${methodText}, and deprovision legacy external accounts from ${s.idp}.`;
+          }
+        }
+      ]
+    };
+
+    /**
+     * =========================================================================
+     * APPLICATION STATE (Supports stepping forward/backward freely)
+     * =========================================================================
+     */
+    const state = {
+      currentStepIndex: 0, // 0..3 = Decision Steps 1..4, 4 = Full Summary & Project Outline
+      orgName: '',
+      selectedCohorts: APP_CONFIG.steps[0].cohorts.filter(c => c.defaultSelected).map(c => c.id),
+      idp: APP_CONFIG.steps[0].idps[0],
+      proxyTopology: 'single',
+      gatewayEnabled: true,
+      providers: APP_CONFIG.steps[2].optionalProduct.providers.filter(p => p.defaultSelected).map(p => p.id),
+      transitionMode: 'preprovisioned'
+    };
+
+    /* =========================================================================
+       Helper Utilities
+       ========================================================================= */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatList(items) {
+      if (!items || items.length === 0) return 'selected external populations';
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return `${items[0]} and ${items[1]}`;
+      return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+    }
+
+    function getDerivedState() {
+      const cohortStep = APP_CONFIG.steps[0];
+      const cohortLabels = cohortStep.cohorts
+        .filter(c => state.selectedCohorts.includes(c.id))
+        .map(c => c.label);
+
+      const proxyOpt = APP_CONFIG.steps[1].options.find(o => o.id === state.proxyTopology) || APP_CONFIG.steps[1].options[0];
+      const transitionOpt = APP_CONFIG.steps[3].options.find(o => o.id === state.transitionMode) || APP_CONFIG.steps[3].options[0];
+
+      return {
+        ...state,
+        effectiveOrgName: state.orgName.trim() || APP_CONFIG.meta.defaultOrgName,
+        cohortLabels,
+        proxyOpt,
+        transitionOpt
+      };
+    }
+
+    /* =========================================================================
+       Navigation & State Mutators
+       ========================================================================= */
+    function goToStep(index) {
+      const maxIndex = APP_CONFIG.steps.length; // 4 = Summary View
+      state.currentStepIndex = Math.max(0, Math.min(maxIndex, index));
+      renderAll();
+    }
+
+    function handleOrgChange(val) {
+      state.orgName = val;
+      renderRightColumn();
+      renderPrintDocument();
+    }
+
+    function toggleCohort(cohortId) {
+      const idx = state.selectedCohorts.indexOf(cohortId);
+      if (idx >= 0) {
+        if (state.selectedCohorts.length > 1) {
+          state.selectedCohorts.splice(idx, 1);
+        }
+      } else {
+        state.selectedCohorts.push(cohortId);
+      }
+      renderAll();
+    }
+
+    function setIdp(idpVal) {
+      state.idp = idpVal;
+      renderAll();
+    }
+
+    function setProxyTopology(val) {
+      state.proxyTopology = val;
+      renderAll();
+    }
+
+    function toggleGateway(checked) {
+      state.gatewayEnabled = checked;
+      renderAll();
+    }
+
+    function toggleProvider(provId) {
+      const idx = state.providers.indexOf(provId);
+      if (idx >= 0) {
+        state.providers.splice(idx, 1);
+      } else {
+        state.providers.push(provId);
+      }
+      renderAll();
+    }
+
+    function setTransitionMode(val) {
+      state.transitionMode = val;
+      renderAll();
+    }
+
+    function resetWalkthrough() {
+      state.currentStepIndex = 0;
+      state.selectedCohorts = APP_CONFIG.steps[0].cohorts.filter(c => c.defaultSelected).map(c => c.id);
+      state.idp = APP_CONFIG.steps[0].idps[0];
+      state.proxyTopology = 'single';
+      state.gatewayEnabled = true;
+      state.providers = APP_CONFIG.steps[2].optionalProduct.providers.filter(p => p.defaultSelected).map(p => p.id);
+      state.transitionMode = 'claiming';
+      renderAll();
+    }
+
+    function triggerExecutivePrint() {
+      renderPrintDocument();
+      window.print();
+    }
+
+    /* =========================================================================
+       Renderers: Top Stepper Bar
+       ========================================================================= */
+    function renderStepperBar() {
+      const nav = document.getElementById('stepper-bar');
+      const totalSteps = APP_CONFIG.steps.length;
+      const items = [
+        ...APP_CONFIG.steps.map((step, idx) => ({
+          idx,
+          badge: String(idx + 1),
+          label: step.shortTitle
+        })),
+        {
+          idx: totalSteps,
+          badge: '✓',
+          label: 'Summary & Plan'
+        }
+      ];
+
+      nav.innerHTML = items
+        .map((item, i) => {
+          const isActive = state.currentStepIndex === item.idx;
+          const isCompleted = state.currentStepIndex > item.idx;
+
+          let pillClasses =
+            'bg-white text-slate-600 border-slate-200 hover:border-cirrus-secondary hover:text-cirrus-dark';
+          let badgeClasses = 'bg-slate-100 text-slate-600';
+
+          if (isActive) {
+            pillClasses = 'bg-cirrus-primary text-white border-cirrus-primary shadow-sm';
+            badgeClasses = 'bg-white text-cirrus-primary';
+          } else if (isCompleted) {
+            pillClasses = 'bg-sky-50 text-cirrus-dark border-sky-200 hover:border-cirrus-primary';
+            badgeClasses = 'bg-cirrus-green text-white';
+          }
+
+          const arrow =
+            i < items.length - 1
+              ? '<span class="text-slate-300 text-xs font-bold select-none">&rarr;</span>'
+              : '';
+
+          return `
+            <button
+              type="button"
+              onclick="goToStep(${item.idx})"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${pillClasses}"
+            >
+              <span class="w-5 h-5 rounded-full text-[11px] font-bold inline-flex items-center justify-center ${badgeClasses}">
+                ${escapeHtml(item.badge)}
+              </span>
+              <span>${escapeHtml(item.label)}</span>
+            </button>
+            ${arrow}
+          `;
+        })
+        .join('');
+    }
+
+    /* =========================================================================
+       Renderers: Left Stage (One Decision Card at a Time or Summary Recap)
+       ========================================================================= */
+    function renderLeftStage() {
+      const container = document.getElementById('left-stage');
+      const d = getDerivedState();
+
+      if (state.currentStepIndex < APP_CONFIG.steps.length) {
+        const step = APP_CONFIG.steps[state.currentStepIndex];
+        const stepBodyHtml = renderStepControls(step, d);
+        const isFirst = state.currentStepIndex === 0;
+        const isLastDecision = state.currentStepIndex === APP_CONFIG.steps.length - 1;
+        const nextTitle = isLastDecision
+          ? APP_CONFIG.meta.buttons.reviewSummary
+          : `${APP_CONFIG.meta.buttons.nextPrefix} ${APP_CONFIG.steps[state.currentStepIndex + 1].shortTitle} →`;
+
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+            <!-- Card Header -->
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-cirrus-primary">
+                Decision ${state.currentStepIndex + 1} of ${APP_CONFIG.steps.length}
+              </span>
+              <span class="text-xs font-medium text-slate-500">
+                ${escapeHtml(step.shortTitle)}
+              </span>
+            </div>
+
+            <!-- Card Body -->
+            <div class="p-5">
+              <h2 class="text-lg font-bold text-cirrus-dark leading-snug">
+                ${escapeHtml(step.title)}
+              </h2>
+              <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
+                ${escapeHtml(step.subtitle)}
+              </p>
+
+              <div class="mt-4">
+                ${stepBodyHtml}
+              </div>
+
+              <!-- AE / SE Conversation Prompt
+              <div class="mt-5 rounded-lg bg-cirrus-bg border-l-4 border-cirrus-secondary px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                <span class="font-bold text-cirrus-dark uppercase tracking-wide text-[10.5px] block mb-0.5">
+                  Tip
+                </span>
+                ${escapeHtml(step.seTip)}
+              </div> -->
+            </div>
+
+            <!-- Stepper Footer Navigation -->
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onclick="goToStep(${state.currentStepIndex - 1})"
+                ${isFirst ? 'disabled' : ''}
+                class="px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition ${
+                  isFirst
+                    ? 'border-slate-200 text-slate-300 bg-white cursor-not-allowed'
+                    : 'border-slate-300 text-cirrus-dark bg-white hover:bg-slate-100 cursor-pointer'
+                }"
+              >
+                ${escapeHtml(APP_CONFIG.meta.buttons.back)}
+              </button>
+
+              <button
+                type="button"
+                onclick="goToStep(${state.currentStepIndex + 1})"
+                class="px-4 py-2 rounded-lg bg-cirrus-primary hover:bg-cirrus-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+              >
+                ${escapeHtml(nextTitle)}
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        // Step 5 (index 4): Full Decision Recap & 4-Phase Project Outline
+        container.innerHTML = renderSummaryAndPlanView(d);
+      }
+    }
+
+    function renderStepControls(step, d) {
+      if (step.id === 'populations') {
+        const cohortCards = step.cohorts
+          .map(c => {
+            const checked = d.selectedCohorts.includes(c.id);
+            return `
+              <label class="flex items-start gap-3 p-3 rounded-lg border transition cursor-pointer ${
+                checked
+                  ? 'border-cirrus-primary bg-sky-50/70'
+                  : 'border-slate-200 bg-white hover:border-cirrus-secondary'
+              }">
+                <input
+                  type="checkbox"
+                  ${checked ? 'checked' : ''}
+                  onchange="toggleCohort('${escapeHtml(c.id)}')"
+                  class="mt-0.5 w-4 h-4 accent-cirrus-primary rounded cursor-pointer"
+                />
+                <span class="min-w-0">
+                  <span class="block text-sm font-semibold text-cirrus-dark">${escapeHtml(c.label)}</span>
+                  <span class="block text-xs text-slate-600 mt-0.5 leading-snug">${escapeHtml(c.description)}</span>
+                </span>
+              </label>
+            `;
+          })
+          .join('');
+
+        const idpOptions = step.idps
+          .map(
+            idp =>
+              `<option value="${escapeHtml(idp)}" ${d.idp === idp ? 'selected' : ''}>${escapeHtml(idp)}</option>`
+          )
+          .join('');
+
+        return `
+          <div class="space-y-2.5">${cohortCards}</div>
+          <div class="mt-4">
+            <label for="step-idp-select" class="block text-xs font-bold text-cirrus-dark uppercase tracking-wider mb-1.5">
+              ${escapeHtml(step.idpFieldLabel)}
+            </label>
+            <select
+              id="step-idp-select"
+              onchange="setIdp(this.value)"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 h-9 text-sm font-medium text-cirrus-dark focus:border-cirrus-primary focus:outline-none"
+            >
+              ${idpOptions}
+            </select>
+          </div>
+        `;
+      }
+
+      if (step.id === 'proxy') {
+        const radioCards = step.options
+          .map(opt => {
+            const selected = d.proxyTopology === opt.id;
+            return `
+              <label class="flex items-start gap-3 p-3.5 rounded-lg border transition cursor-pointer ${
+                selected
+                  ? 'border-cirrus-primary bg-sky-50/70'
+                  : 'border-slate-200 bg-white hover:border-cirrus-secondary'
+              }">
+                <input
+                  type="radio"
+                  name="proxy-topology"
+                  value="${escapeHtml(opt.id)}"
+                  ${selected ? 'checked' : ''}
+                  onchange="setProxyTopology('${escapeHtml(opt.id)}')"
+                  class="mt-0.5 w-4 h-4 accent-cirrus-primary cursor-pointer"
+                />
+                <span class="min-w-0">
+                  <span class="block text-sm font-semibold text-cirrus-dark">${escapeHtml(opt.title)}</span>
+                  <span class="block text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(opt.description)}</span>
+                </span>
+              </label>
+            `;
+          })
+          .join('');
+
+        return `
+          <div class="space-y-2.5">${radioCards}</div>
+          <div class="mt-4 rounded-lg bg-amber-50/80 border border-amber-200 p-3 text-xs text-slate-700 leading-relaxed">
+            <span class="font-bold text-cirrus-dark block mb-0.5">
+              ${escapeHtml(step.prerequisiteCallout.title)}
+            </span>
+            ${escapeHtml(step.prerequisiteCallout.body)}
+          </div>
+        `;
+      }
+
+      if (step.id === 'signin') {
+        const core = step.coreProduct;
+        const opt = step.optionalProduct;
+
+        const providerChips = opt.providers
+          .map(p => {
+            const checked = d.providers.includes(p.id);
+            return `
+              <label class="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                checked
+                  ? 'border-cirrus-primary bg-white text-cirrus-dark shadow-2xs'
+                  : 'border-slate-200 bg-white/80 text-slate-600 hover:border-cirrus-secondary'
+              }">
+                <input
+                  type="checkbox"
+                  ${checked ? 'checked' : ''}
+                  onchange="toggleProvider('${escapeHtml(p.id)}')"
+                  class="w-3.5 h-3.5 accent-cirrus-primary rounded cursor-pointer"
+                />
+                <span>${escapeHtml(p.label)}</span>
+              </label>
+            `;
+          })
+          .join('');
+
+        return `
+          <!-- Core Required Product: OrgBrandedID -->
+          <div class="rounded-lg border border-slate-200 bg-cirrus-bg p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold text-cirrus-dark">${escapeHtml(core.title)}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-lime-100 text-lime-800 border border-lime-300">
+                ${escapeHtml(core.badge)}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">${escapeHtml(core.description)}</p>
+          </div>
+
+          <!-- Optional Add-On: Cirrus Gateway -->
+          <div class="mt-3 rounded-lg border p-3.5 transition ${
+            d.gatewayEnabled ? 'border-cirrus-primary bg-sky-50/70' : 'border-slate-200 bg-white'
+          }">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold text-cirrus-dark">${escapeHtml(opt.title)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-white text-slate-600 border border-slate-200">
+                    ${escapeHtml(opt.badge)}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 leading-relaxed">${escapeHtml(opt.description)}</p>
+              </div>
+
+              <label class="inline-flex items-center cursor-pointer shrink-0" aria-label="${escapeHtml(opt.toggleLabel)}">
+                <input
+                  type="checkbox"
+                  ${d.gatewayEnabled ? 'checked' : ''}
+                  onchange="toggleGateway(this.checked)"
+                  class="sr-only peer"
+                />
+                <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-cirrus-primary relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-5 after:h-5 after:rounded-full after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+              </label>
+            </div>
+
+            ${
+              d.gatewayEnabled
+                ? `
+                <div class="mt-3 pt-3 border-t border-sky-200/80">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-cirrus-dark mb-2">
+                    ${escapeHtml(opt.providersLabel)}
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">${providerChips}</div>
+                </div>
+              `
+                : ''
+            }
+          </div>
+        `;
+      }
+
+      if (step.id === 'transition') {
+        return `
+          <div class="space-y-2.5">
+            ${step.options
+              .map(opt => {
+                const selected = d.transitionMode === opt.id;
+                return `
+                  <label class="flex items-start gap-3 p-3.5 rounded-lg border transition cursor-pointer ${
+                    selected
+                      ? 'border-cirrus-primary bg-sky-50/70'
+                      : 'border-slate-200 bg-white hover:border-cirrus-secondary'
+                  }">
+                    <input
+                      type="radio"
+                      name="transition-mode"
+                      value="${escapeHtml(opt.id)}"
+                      ${selected ? 'checked' : ''}
+                      onchange="setTransitionMode('${escapeHtml(opt.id)}')"
+                      class="mt-0.5 w-4 h-4 accent-cirrus-primary cursor-pointer"
+                    />
+                    <span class="min-w-0">
+                      <span class="block text-sm font-semibold text-cirrus-dark">${escapeHtml(opt.title)}</span>
+                      <span class="block text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(opt.description)}</span>
+                    </span>
+                  </label>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderSummaryAndPlanView(d) {
+      const decisions = [
+        {
+          stepIdx: 0,
+          label: '1. Populations & Source IAM',
+          value: formatList(d.cohortLabels),
+          sub: `Migrating from ${d.idp}`
+        },
+        {
+          stepIdx: 1,
+          label: '2. Cirrus Proxy Topology',
+          value: d.proxyOpt.summaryLabel,
+          sub: 'Apps integrate with Proxy first'
+        },
+        {
+          stepIdx: 2,
+          label: '3. Sign-In Experience',
+          value: d.gatewayEnabled ? 'OrgBrandedID + Cirrus Gateway' : 'OrgBrandedID (Standalone)',
+          sub: d.gatewayEnabled
+            ? `Social login: ${d.providers.join(', ') || 'None selected'}`
+            : 'Branded login, MFA & recovery'
+        },
+        {
+          stepIdx: 3,
+          label: '4. Account Transition',
+          value: d.transitionOpt.summaryLabel,
+          sub: 'Cutover to Cirrus Managed Identities'
+        }
+      ];
+
+      const decisionRows = decisions
+        .map(
+          item => `
+          <div class="p-3 rounded-lg bg-cirrus-bg border border-slate-200/80 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(item.label)}</div>
+              <div class="text-sm font-bold text-cirrus-dark mt-0.5">${escapeHtml(item.value)}</div>
+              <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(item.sub)}</div>
+            </div>
+            <button
+              type="button"
+              onclick="goToStep(${item.stepIdx})"
+              class="text-xs font-semibold text-cirrus-primary hover:text-cirrus-dark underline shrink-0 cursor-pointer"
+            >
+              ${escapeHtml(APP_CONFIG.meta.buttons.editStep)}
+            </button>
+          </div>
+        `
+        )
+        .join('');
+
+      const phaseCards = APP_CONFIG.phases
+        .map(
+          phase => `
+          <div class="p-3 rounded-lg border border-slate-200 bg-white">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-cirrus-dark text-white text-[11px] font-bold">${escapeHtml(phase.code)}</span>
+                <span class="text-sm font-bold text-cirrus-dark">${escapeHtml(phase.title)}</span>
+              </span>
+              <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escapeHtml(phase.duration)}</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(phase.getDescription(d))}</p>
+          </div>
+        `
+        )
+        .join('');
+
+      return `
+        <!-- Summary Decisions Recap -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-cirrus-dark">Walkthrough Summary</h2>
+              <p class="text-xs text-slate-500">Click any step to revise decisions</p>
+            </div>
+            <button
+              type="button"
+              onclick="triggerExecutivePrint()"
+              class="px-3 py-1.5 rounded-lg bg-cirrus-primary hover:bg-cirrus-dark text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+            >
+              ${escapeHtml(APP_CONFIG.meta.buttons.printExecutive)}
+            </button>
+          </div>
+          <div class="p-4 space-y-2.5">${decisionRows}</div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between">
+            <button
+              type="button"
+              onclick="goToStep(3)"
+              class="text-xs font-semibold text-cirrus-dark hover:text-cirrus-primary cursor-pointer"
+            >
+              ${escapeHtml(APP_CONFIG.meta.buttons.back)}
+            </button>
+            <button
+              type="button"
+              onclick="resetWalkthrough()"
+              class="text-xs font-semibold text-slate-500 hover:text-cirrus-dark cursor-pointer"
+            >
+              ${escapeHtml(APP_CONFIG.meta.buttons.startOver)}
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Phase High-Level Project Outline -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-cirrus-dark">High-Level 4-Phase Project Outline</h2>
+          </div>
+          <div class="p-4 space-y-2.5">${phaseCards}</div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       Renderers: Right Column (Live SVG Diagram & Products in Scope)
+       ========================================================================= */
+    function renderRightColumn() {
+      const d = getDerivedState();
+
+      // Card Header
+      document.getElementById('diagram-card-title').textContent =
+        `Target Architecture — ${d.effectiveOrgName}`;
+      document.getElementById('diagram-topology-pill').textContent =
+        d.proxyOpt.summaryLabel;
+
+      // Left Zone: Cohorts & Legacy IdP
+      const svgCohorts = document.getElementById('svg-cohorts-group');
+      const labels = d.cohortLabels.length ? d.cohortLabels : ['External Users'];
+      svgCohorts.innerHTML = labels
+        .map((label, idx) => {
+          const y = 62 + idx * 36;
+          return `
+            <rect x="22" y="${y}" width="190" height="29" rx="5" fill="#EBF4FC" stroke="#B6D7F5" />
+            <text x="32" y="${y + 18}" fill="#08385F" font-size="11" font-weight="600">• ${escapeHtml(label)}</text>
+          `;
+        })
+        .join('');
+
+      document.getElementById('svg-idp-name').textContent = d.idp;
+
+      // Proxy Topology & Target Apps
+      const isSegmented = d.proxyTopology === 'segmented';
+      document.getElementById('svg-proxy-single').classList.toggle('hidden', isSegmented);
+      document.getElementById('svg-proxy-segmented').classList.toggle('hidden', !isSegmented);
+      document.getElementById('svg-apps-single').classList.toggle('hidden', isSegmented);
+      document.getElementById('svg-apps-segmented').classList.toggle('hidden', !isSegmented);
+
+      // Cirrus Gateway SVG State
+      const gwRect = document.getElementById('svg-gw-rect');
+      const gwTitle = document.getElementById('svg-gw-title');
+      const gwState = document.getElementById('svg-gw-state');
+      const gwProvs = document.getElementById('svg-gw-provs');
+
+      if (d.gatewayEnabled) {
+        gwRect.setAttribute('fill', '#FFFFFF');
+        gwRect.setAttribute('stroke', '#8BC646');
+        gwRect.removeAttribute('stroke-dasharray');
+        gwTitle.setAttribute('fill', '#08385F');
+        gwState.textContent = 'Enabled';
+        gwState.setAttribute('fill', '#3B6214');
+        gwProvs.textContent = d.providers.length
+          ? d.providers.length > 3
+            ? `${d.providers.slice(0, 3).join(', ')} +1`
+            : d.providers.join(', ')
+          : 'Select providers';
+      } else {
+        gwRect.setAttribute('fill', '#F8FAFC');
+        gwRect.setAttribute('stroke', '#CBD5E1');
+        gwRect.setAttribute('stroke-dasharray', '4 3');
+        gwTitle.setAttribute('fill', '#64748B');
+        gwState.textContent = 'Optional / Not Selected';
+        gwState.setAttribute('fill', '#64748B');
+        gwProvs.textContent = 'OrgBrandedID only';
+      }
+
+      // Live Products in Scope Grid
+      const catalog = [
+        { key: 'managedIdentities', active: true },
+        { key: 'cirrusProxy', active: true },
+        { key: 'orgBrandedId', active: true },
+        { key: 'cirrusGateway', active: d.gatewayEnabled }
+      ];
+
+      const activeCount = catalog.filter(c => c.active).length;
+      document.getElementById('products-scope-badge').textContent =
+        `${activeCount} Product${activeCount === 1 ? '' : 's'} Active`;
+
+      document.getElementById('live-products-grid').innerHTML = catalog
+        .map(entry => {
+          const item = APP_CONFIG.products[entry.key];
+          const badgeClass =
+            item.category === 'Core'
+              ? 'bg-sky-50 text-cirrus-primary border-sky-200'
+              : entry.active
+                ? 'bg-lime-100 text-lime-800 border-lime-300'
+                : 'bg-slate-100 text-slate-500 border-slate-200';
+          const badgeText =
+            item.category === 'Core' ? 'Core' : entry.active ? 'Included' : 'Optional';
+
+          return `
+            <div class="rounded-lg border p-3 transition ${
+              entry.active
+                ? 'border-slate-200 border-l-4 border-l-cirrus-green bg-white'
+                : 'border-slate-200 border-l-4 border-l-slate-300 bg-slate-50/80 opacity-80'
+            }">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-cirrus-dark">${escapeHtml(item.name)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${badgeClass}">
+                  ${escapeHtml(badgeText)}
+                </span>
+              </div>
+              <div class="text-xs font-semibold text-cirrus-primary mt-0.5">
+                ${escapeHtml(item.getScope(d))}
+              </div>
+              <p class="text-xs text-slate-600 mt-1 leading-snug">
+                ${escapeHtml(item.getDescription(d))}
+              </p>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    /* =========================================================================
+       Renderers: Dedicated Executive Print Summary (#print-document)
+       ========================================================================= */
+    function renderPrintDocument() {
+      const d = getDerivedState();
+
+      document.getElementById('print-org-name').textContent = d.effectiveOrgName;
+      document.getElementById('print-date').textContent = new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
+      // 1. 2x2 Environment Decisions Grid
+      const decisionCells = [
+        {
+          label: 'Populations To Migrate',
+          val: formatList(d.cohortLabels),
+          note: `Migrating external populations out of ${d.idp} into Cirrus Managed Identities.`
+        },
+        {
+          label: 'Cirrus Proxy Topology',
+          val: d.proxyOpt.summaryLabel,
+          note:
+            d.proxyTopology === 'segmented'
+              ? 'Separate Proxy instances isolate Alumni/Guests from Retirees/HR portals; apps integrate with their assigned Proxy first.'
+              : 'Target SAML/OIDC/CAS applications integrate with the shared Cirrus Proxy first prior to user cutover.'
+        },
+        {
+          label: 'Sign-In Experience',
+          val: d.gatewayEnabled ? 'OrgBrandedID + Cirrus Gateway' : 'OrgBrandedID (Standalone)',
+          note: d.gatewayEnabled
+            ? `Branded institutional login, Email OTP/MFA & self-service recovery, plus social login (${formatList(d.providers)}).`
+            : 'Branded institutional login, Email OTP/MFA & self-service password recovery.'
+        },
+        {
+          label: 'Account Transition Strategy',
+          val: d.transitionOpt.summaryLabel,
+          note: d.transitionOpt.description
+        }
+      ];
+
+      document.getElementById('print-decisions-grid').innerHTML = decisionCells
+        .map(
+          c => `
+          <div class="border border-slate-300 border-l-4 border-l-cirrus-primary rounded-md p-2.5 bg-slate-50">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(c.label)}</div>
+            <div class="text-xs font-bold text-cirrus-dark mt-0.5">${escapeHtml(c.val)}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5 leading-snug">${escapeHtml(c.note)}</div>
+          </div>
+        `
+        )
+        .join('');
+
+      // 2. End-to-End Architecture Strip
+      document.getElementById('print-arch-left').textContent =
+        `${formatList(d.cohortLabels)} migrate from ${d.idp}; legacy external records are retired post-cutover.`;
+
+      document.getElementById('print-arch-center').innerHTML = d.gatewayEnabled
+        ? `<strong>${d.proxyTopology === 'segmented' ? 'Segmented Proxies' : 'Cirrus Proxy'}</strong> adapts SSO &bull; <strong>OrgBrandedID</strong> &amp; <strong>Cirrus Gateway</strong> handle sign-in &bull; <strong>Managed Identities</strong> stores directory &amp; linked credentials.`
+        : `<strong>${d.proxyTopology === 'segmented' ? 'Segmented Proxies' : 'Cirrus Proxy'}</strong> adapts SSO &bull; <strong>OrgBrandedID</strong> handles sign-in &amp; recovery &bull; <strong>Managed Identities</strong> stores directory &amp; linked credentials.`;
+
+      document.getElementById('print-arch-right').textContent =
+        d.proxyTopology === 'segmented'
+          ? 'Alumni/Guest apps trust Proxy 1; Retiree/Tax & HR apps trust Proxy 2 via SAML, OIDC, or CAS.'
+          : 'SAML, OIDC, and CAS applications trust the shared Cirrus Proxy directly instead of enterprise provider.';
+
+      // 3. Required Cirrus Products Table
+      const prodOrder = ['cirrusProxy', 'orgBrandedId', 'managedIdentities', 'cirrusGateway'];
+      document.getElementById('print-products-tbody').innerHTML = prodOrder
+        .map(key => {
+          const item = APP_CONFIG.products[key];
+          const isIncluded = key !== 'cirrusGateway' || d.gatewayEnabled;
+          const badgeHtml =
+            item.category === 'Core'
+              ? '<span class="inline-block px-2 py-0.5 rounded bg-sky-50 text-cirrus-primary border border-sky-200 font-bold text-[10.5px]">Core</span>'
+              : isIncluded
+                ? '<span class="inline-block px-2 py-0.5 rounded bg-lime-100 text-lime-800 border border-lime-300 font-bold text-[10.5px]">Included</span>'
+                : '<span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 font-bold text-[10.5px]">Optional</span>';
+
+          return `
+            <tr>
+              <td class="border border-slate-300 px-2.5 py-1.5 font-bold text-cirrus-dark">${escapeHtml(item.name)}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5">${badgeHtml}</td>
+              <td class="border border-slate-300 px-2.5 py-1.5 text-slate-700">${escapeHtml(item.getDescription(d))}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // 4. 4-Phase Project Outline Table
+      document.getElementById('print-phases-tbody').innerHTML = APP_CONFIG.phases
+        .map(
+          phase => `
+          <tr>
+            <td class="border border-slate-300 px-2.5 py-1.5 font-bold text-cirrus-dark">
+              ${escapeHtml(phase.code)}: ${escapeHtml(phase.title)}
+            </td>
+            <td class="border border-slate-300 px-2.5 py-1.5 text-slate-700">
+              ${escapeHtml(phase.getDescription(d))}
+            </td>
+            <td class="border border-slate-300 px-2.5 py-1.5 text-slate-600">
+              ${escapeHtml(phase.owner)}
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    function renderAll() {
+      document.getElementById('ui-org-label').textContent = APP_CONFIG.meta.orgLabel;
+      document.getElementById('ui-top-print-btn').textContent = APP_CONFIG.meta.buttons.printExecutive;
+
+      renderStepperBar();
+      renderLeftStage();
+      renderRightColumn();
+      renderPrintDocument();
+    }
+
+    document.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>

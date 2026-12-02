@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50 text-slate-900 font-sans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cirrus Identity Architecture Designer</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2canvas for Exporting Canvas to Image -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <!-- LZString for Compact Shareable URL Compression -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+  <style>
+    body, #canvas-wrapper, #diagram-canvas, .cirrus-per-unit-node, .cirrus-org-wide-node, .customer-node {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Fixed dot pattern wrapper */
+    #canvas-wrapper {
+      background-size: 20px 20px;
+      background-image: radial-gradient(circle, #cbd5e1 1.25px, transparent 1.25px);
+      overflow: auto;
+      overflow-anchor: none;
+    }
+
+    /* Diagram Canvas */
+    #diagram-canvas {
+      width: 2800px;
+      height: 2200px;
+      transform-origin: 0 0;
+      overflow: visible;
+      overflow-anchor: none;
+    }
+
+    /* Node Card Styling */
+    .cirrus-per-unit-node {
+      border: 2px solid #0284c7;
+      box-shadow: 0 4px 12px -2px rgba(2, 132, 199, 0.14);
+      background-color: #ffffff;
+    }
+
+    .cirrus-org-wide-node {
+      border: 2px solid #8BC646;
+      box-shadow: 0 4px 12px -2px rgba(139, 198, 70, 0.22);
+      background-color: #ffffff;
+    }
+
+    .customer-node {
+      border: 1.5px solid #94a3b8;
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+      background-color: #ffffff;
+    }
+
+    /* Anchor Points */
+    .anchor-point {
+      width: 12px;
+      height: 12px;
+      background-color: #0284c7;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      position: absolute;
+      cursor: crosshair;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      z-index: 40;
+    }
+
+    .anchor-point:hover {
+      transform: scale(1.4);
+      background-color: #0369a1;
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.25);
+    }
+
+    /* SVG Connection Lines */
+    .connection-line {
+      cursor: pointer;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+
+    .connection-line:hover {
+      stroke: #ef4444 !important;
+      stroke-width: 3.5px !important;
+    }
+
+    /* Hand / Pan Mode Cursors */
+    #canvas-wrapper.pan-ready,
+    #canvas-wrapper.pan-ready * {
+      cursor: grab !important;
+    }
+    #canvas-wrapper.pan-active,
+    #canvas-wrapper.pan-active * {
+      cursor: grabbing !important;
+    }
+
+    /* Ensure inner palette labels/icons never hijack HTML5 dragstart/drop */
+    .palette-item > * {
+      pointer-events: none;
+    }
+
+    /* Export PNG Normalization */
+    .exporting-png .node-text-wrap,
+    .exporting-png .node-title,
+    .exporting-png .node-subtitle {
+      overflow: visible !important;
+      text-overflow: clip !important;
+      white-space: nowrap !important;
+    }
+
+    .exporting-png .node-actions,
+    .exporting-png .anchor-point {
+      display: none !important;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+
+<body class="h-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 select-none">
+
+  <!-- VIEWPORT SIZE WARNING OVERLAY (Shown when window width < 1180px) -->
+  <div id="viewport-warning-overlay" class="fixed inset-0 z-[100] bg-slate-50/95 backdrop-blur-md hidden flex-col items-center justify-center p-6 text-center select-none">
+    <div class="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-xl">
+      <div class="flex justify-center mb-5">
+        <div class="relative inline-flex items-center justify-center">
+          <svg viewBox="0 0 100 100" width="48" height="48" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-12 h-12 shrink-0 block">
+            <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+          </svg>
+          <span class="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-sky-100 border-2 border-white text-sky-700 flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i>
+          </span>
+        </div>
+      </div>
+
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full mb-3">
+        <i class="fa-solid fa-desktop text-[10px]"></i> Desktop Workspace Required
+      </span>
+
+      <h2 class="text-lg font-bold text-slate-900 tracking-tight">
+        Maximize Window For Architecture Designer
+      </h2>
+
+      <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">
+        This visual diagramming workspace requires a full-width desktop display so the component palette, interactive canvas, and connection manager remain accessible. Your current diagram is safely preserved and will reappear automatically once expanded.
+      </p>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-xs font-mono text-slate-500">
+        <span class="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span>Current width: <strong id="current-viewport-width" class="text-slate-800">0px</strong></span>
+        <span class="text-slate-300">•</span>
+        <span>Recommended: <strong class="text-sky-700">1180px+</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER TOOLBAR -->
+  <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between z-40 shrink-0 shadow-sm select-none">
+    <div class="flex items-center space-x-3.5">
+      <div class="flex items-center gap-3.5">
+        <svg viewBox="0 0 100 100" width="36" height="36" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-9 h-9 shrink-0 block">
+          <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+        </svg>
+        <div class="flex items-center gap-2.5">
+          <span class="font-bold text-xl tracking-tight text-slate-900">Cirrus Identity</span>
+          <span class="text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-lg">
+            Architecture Designer
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header Actions -->
+    <div class="flex items-center space-x-3">
+      <button type="button" onclick="clearCanvas()" class="px-3.5 py-1.5 bg-white text-slate-700 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-300 border border-slate-300 rounded-lg text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+        <i class="fa-solid fa-trash-can"></i> Clear
+      </button>
+
+      <!-- Reference Architecture Templates Dropdown -->
+      <div class="relative" id="templates-dropdown-wrap">
+        <button type="button" onclick="toggleTemplatesMenu(event)" class="px-3.5 py-1.5 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 rounded-lg text-xs font-semibold border border-slate-300 hover:border-sky-300 shadow-sm transition flex items-center gap-1.5">
+          <i class="fa-solid fa-layer-group text-sky-600"></i>
+          <span>Templates</span>
+          <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5"></i>
+        </button>
+
+        <div id="templates-menu" class="hidden absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-xl shadow-2xl py-2 z-[90]">
+          <div class="px-3.5 py-1.5 border-b border-slate-100">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Reference Architectures</p>
+          </div>
+
+          <button type="button" onclick="loadTemplate('incommon-cas-migration')" class="w-full text-left px-3.5 py-2.5 hover:bg-sky-50/70 transition flex items-start gap-3 border-b border-slate-100">
+            <div class="h-7 w-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-bridge text-xs"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900">InCommon &amp; Legacy CAS Migration</p>
+              <p class="text-[11px] text-slate-500 leading-snug mt-0.5">Entra ID / Okta connected through Cirrus Bridge to InCommon SAML and legacy CAS apps.</p>
+            </div>
+          </button>
+
+          <button type="button" onclick="loadTemplate('multi-idp-proxy-discovery')" class="w-full text-left px-3.5 py-2.5 hover:bg-sky-50/70 transition flex items-start gap-3">
+            <div class="h-7 w-7 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-sliders text-xs"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900">Multi-IdP Discovery &amp; Branded Login</p>
+              <p class="text-[11px] text-slate-500 leading-snug mt-0.5">Campus IdP, Cirrus Gateway, and OrgBrandedID unified via Cirrus Proxy discovery.</p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="h-5 w-px bg-slate-200"></div>
+
+      <button type="button" onclick="copyShareLink()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-300 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-link text-sky-600"></i> Copy Share Link
+      </button>
+
+      <button type="button" onclick="exportPNG()" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+        <i class="fa-solid fa-file-image"></i> Export Diagram Image
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE (3-Column Flex Container: Left Palette | Center Canvas | Right Sidebar) -->
+  <div class="flex-1 flex overflow-hidden relative select-none">
+
+    <!-- COLUMN 1: COMPONENT PALETTE -->
+    <aside class="w-80 bg-white border-r border-slate-200 flex flex-col z-20 shrink-0">
+
+      <!-- Palette Filter -->
+      <div class="p-3.5 border-b border-slate-200 bg-slate-50">
+        <div class="relative flex items-center">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 leading-none">
+            <svg class="w-4 h-4 block" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="6"></circle>
+              <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"></line>
+            </svg>
+          </span>
+          <input type="text" id="palette-search" oninput="filterPalette()" placeholder="Search components..." class="w-full bg-white text-xs text-slate-800 pl-9 pr-3 py-2 leading-normal rounded-lg border border-slate-300 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition" />
+        </div>
+      </div>
+
+      <!-- Palette Items -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-6" id="palette-container">
+
+        <!-- CIRRUS PRICED PER INSTANCE PRODUCTS -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center space-x-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-sky-600"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Cirrus (Per Instance)
+              </h2>
+            </div>
+          </div>
+          <div class="space-y-2.5" id="group-cirrus-unit">
+
+            <!-- Bridge -->
+            <div draggable="true" data-product-type="cirrus-bridge" ondragstart="handleDragStart(event, 'cirrus-bridge')" onclick="quickAddComponent('cirrus-bridge')" class="palette-item group p-3 bg-white hover:bg-sky-50/50 rounded-xl border-2 border-sky-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-sky-600" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-bridge text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-sky-700 truncate">Bridge</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-sky-50 text-sky-700 border border-sky-200 font-bold px-1.5 py-1 rounded shrink-0">PER INSTANCE</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Enterprise authentication provider to InCommon/eduGAIN adapter.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Proxy -->
+            <div draggable="true" data-product-type="cirrus-proxy" ondragstart="handleDragStart(event, 'cirrus-proxy')" onclick="quickAddComponent('cirrus-proxy')" class="palette-item group p-3 bg-white hover:bg-sky-50/50 rounded-xl border-2 border-sky-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-sky-600" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-sliders text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-sky-700 truncate">Proxy</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-sky-50 text-sky-700 border border-sky-200 font-bold px-1.5 py-1 rounded shrink-0">PER INSTANCE</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Many-to-many authentication provider to application adapter.</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- CIRRUS PRICED PER ORGANIZATION PRODUCTS -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center space-x-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#8BC646]"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Cirrus (Per Organization)
+              </h2>
+            </div>
+          </div>
+          <div class="space-y-2.5" id="group-cirrus-org">
+
+            <!-- Cirrus Gateway -->
+            <div draggable="true" data-product-type="cirrus-gateway" ondragstart="handleDragStart(event, 'cirrus-gateway')" onclick="quickAddComponent('cirrus-gateway')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-network-wired text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">Cirrus Gateway</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Proxy add-on adapting public authentication providers like Apple, Microsoft &amp; Google.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Managed Identities -->
+            <div draggable="true" data-product-type="cirrus-managed-id" ondragstart="handleDragStart(event, 'cirrus-managed-id')" onclick="quickAddComponent('cirrus-managed-id')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-users-gear text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">Managed Identities</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Cloud directory &amp; credential linking environment for your external users.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- IDWorkflow -->
+            <div draggable="true" data-product-type="cirrus-idworkflow" ondragstart="handleDragStart(event, 'cirrus-idworkflow')" onclick="quickAddComponent('cirrus-idworkflow')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-diagram-project text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">IDWorkflow</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Custom interstitial web-based interactive flows for your Proxy.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- IDAdmin -->
+            <div draggable="true" data-product-type="cirrus-idadmin" ondragstart="handleDragStart(event, 'cirrus-idadmin')" onclick="quickAddComponent('cirrus-idadmin')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-user-shield text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">IDAdmin</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Administrative control console for identity operations</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Identities API -->
+            <div draggable="true" data-product-type="cirrus-api" ondragstart="handleDragStart(event, 'cirrus-api')" onclick="quickAddComponent('cirrus-api')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-code text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">Identities API</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">RESTful Identity provisioning and CRUD interface</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- One-Time Code MFA -->
+            <div draggable="true" data-product-type="cirrus-mfa" ondragstart="handleDragStart(event, 'cirrus-mfa')" onclick="quickAddComponent('cirrus-mfa')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-key text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">One-Time Code MFA</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Email / SMS verification passcode challenge step</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Event Log Streaming (Log API) -->
+            <div draggable="true" data-product-type="cirrus-logs" ondragstart="handleDragStart(event, 'cirrus-logs')" onclick="quickAddComponent('cirrus-logs')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-list-check text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">Event Log Streaming</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Log API: Real-time audit events streamed to SIEM</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- OrgBrandedID -->
+            <div draggable="true" data-product-type="cirrus-branded" ondragstart="handleDragStart(event, 'cirrus-branded')" onclick="quickAddComponent('cirrus-branded')" class="palette-item group p-3 bg-white hover:bg-[#8BC646]/10 rounded-xl border-2 border-[#8BC646]/45 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-[#8BC646]" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-[#8BC646]/20 text-[#2d4d0e] flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-id-card-clip text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 group-hover:text-[#2d4d0e] truncate">OrgBrandedID</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-1.5 py-1 rounded shrink-0">PER ORG</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Custom domain identity branding experience</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- CUSTOMER-PROVIDED COMPONENTS -->
+        <div>
+          <div class="flex items-center space-x-2 mb-3">
+            <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Customer Provided
+            </h2>
+          </div>
+          <div class="space-y-2.5" id="group-customer">
+
+            <!-- Auth Provider -->
+            <div draggable="true" data-product-type="cust-auth" ondragstart="handleDragStart(event, 'cust-auth')" onclick="quickAddComponent('cust-auth')" class="palette-item group p-3 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-slate-400" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-server text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 truncate">Authentication Provider</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0">Customer</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Entra ID, Okta, Duo, Shibboleth, Active Directory</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- SMTP Relay -->
+            <div draggable="true" data-product-type="cust-smtp" ondragstart="handleDragStart(event, 'cust-smtp')" onclick="quickAddComponent('cust-smtp')" class="palette-item group p-3 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-slate-400" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-envelope-open-text text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 truncate">SMTP Relay</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0">Customer</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">AWS SES, SendGrid, Office 365, Postfix</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom Script -->
+            <div draggable="true" data-product-type="cust-script" ondragstart="handleDragStart(event, 'cust-script')" onclick="quickAddComponent('cust-script')" class="palette-item group p-3 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-slate-400" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-code text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 truncate">Custom Script / Process</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0">Customer</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Python, Node, Cron calling Cirrus APIs</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- SIEM -->
+            <div draggable="true" data-product-type="cust-siem" ondragstart="handleDragStart(event, 'cust-siem')" onclick="quickAddComponent('cust-siem')" class="palette-item group p-3 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-slate-400" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-chart-line text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 truncate">SIEM / Log Collector</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0">Customer</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Splunk, Datadog, Elastic, CloudWatch</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Target App -->
+            <div draggable="true" data-product-type="cust-app" ondragstart="handleDragStart(event, 'cust-app')" onclick="quickAddComponent('cust-app')" class="palette-item group p-3 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 cursor-grab active:cursor-grabbing transition shadow-sm hover:border-slate-400" title="Drag onto canvas or click to add">
+              <div class="flex items-start space-x-3">
+                <div class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-laptop-code text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-1">
+                    <h3 class="text-xs font-bold text-slate-900 truncate">Target Application / SP</h3>
+                    <span class="inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0">Customer</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 leading-tight mt-1">Canvas, Workday, ServiceNow, Custom Portal</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Info -->
+      <div class="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-sky-600"></i>
+        <span>Drag or click components to add. Link via blue ports.</span>
+      </div>
+    </aside>
+
+    <!-- COLUMN 2: INTERACTIVE CANVAS VIEWPORT -->
+    <div class="flex-1 relative overflow-hidden bg-white select-none" id="viewport-frame">
+
+      <!-- Floating Legend Bar (Pinned Top-Left) -->
+      <div class="absolute top-4 left-4 z-30 flex items-center space-x-4 bg-white/95 backdrop-blur border border-slate-200 px-3.5 py-2 rounded-xl shadow-md select-none text-[11px] font-semibold text-slate-700">
+        <div class="flex items-center space-x-1.5">
+          <span class="w-3 h-3 rounded-sm border-2 border-[#8BC646] bg-[#8BC646]/20"></span>
+          <span>Cirrus (Priced Per Organization)</span>
+        </div>
+        <div class="h-3.5 w-px bg-slate-200"></div>
+        <div class="flex items-center space-x-1.5">
+          <span class="w-3 h-3 rounded-sm border-2 border-sky-600 bg-sky-50"></span>
+          <span>Cirrus (Priced Per Instance)</span>
+        </div>
+        <div class="h-3.5 w-px bg-slate-200"></div>
+        <div class="flex items-center space-x-1.5">
+          <span class="w-3 h-3 rounded-sm border-2 border-slate-400 bg-slate-100"></span>
+          <span>Customer Provided</span>
+        </div>
+      </div>
+
+      <!-- Floating Canvas Controls (Pinned Top-Right) -->
+      <div class="absolute top-4 right-4 z-30 flex items-center space-x-1 bg-white/95 backdrop-blur border border-slate-200 p-1.5 rounded-xl shadow-md select-none">
+        <button id="tool-select-btn" onclick="setCanvasMode('select')" class="p-1.5 rounded-md transition bg-sky-100 text-sky-700" title="Select Tool (V)">
+          <i class="fa-solid fa-arrow-pointer text-xs"></i>
+        </button>
+        <button id="tool-hand-btn" onclick="setCanvasMode('hand')" class="p-1.5 rounded-md transition text-slate-600 hover:text-slate-900 hover:bg-slate-100" title="Hand / Pan Tool (H or Hold Space)">
+          <i class="fa-solid fa-hand text-xs"></i>
+        </button>
+        <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
+        <button onclick="zoomIn()" class="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition" title="Zoom In">
+          <i class="fa-solid fa-plus text-xs"></i>
+        </button>
+        <span id="zoom-text" class="text-xs font-mono font-semibold text-slate-600 px-1">100%</span>
+        <button onclick="zoomOut()" class="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition" title="Zoom Out">
+          <i class="fa-solid fa-minus text-xs"></i>
+        </button>
+        <button onclick="resetZoom()" class="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition" title="Reset Scale">
+          <i class="fa-solid fa-rotate-left text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Empty State Helper Banner (Pinned Center) -->
+      <div id="empty-canvas-prompt" class="absolute inset-0 flex items-center justify-center z-20 pointer-events-none" style="pointer-events: none;">
+        <div class="text-center p-6 max-w-sm bg-white/90 border border-slate-200 rounded-2xl shadow-sm backdrop-blur pointer-events-none">
+          <div class="h-10 w-10 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center mx-auto mb-3 border border-sky-100">
+            <i class="fa-solid fa-hand-pointer text-base"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-800">Canvas Ready</h3>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+            Drag components from the left palette or load a template to build your Cirrus Identity architecture diagram.
+          </p>
+        </div>
+      </div>
+
+      <!-- Scrollable Interactive Canvas -->
+      <main class="absolute inset-0 overflow-auto bg-white select-none"
+            id="canvas-wrapper"
+            ondragenter="handleDragOver(event)"
+            ondragover="handleDragOver(event)"
+            ondrop="handleDrop(event)">
+
+        <div id="diagram-canvas"
+             ondragenter="handleDragOver(event)"
+             ondragover="handleDragOver(event)"
+             ondrop="handleDrop(event)"
+             class="relative origin-top-left">
+
+          <!-- SVG Connections Layer -->
+          <svg id="svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible" style="pointer-events: none;">
+            <defs>
+              <marker id="arrowhead" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+                <polygon points="0 0, 9 3.5, 0 7" fill="#0284c7" />
+              </marker>
+            </defs>
+            <g id="connections-group"></g>
+            <line id="drag-line" x1="0" y1="0" x2="0" y2="0" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="4" class="hidden" />
+          </svg>
+
+          <!-- Nodes Container -->
+          <div id="nodes-container" class="absolute inset-0 z-20 overflow-visible pointer-events-none"></div>
+
+        </div>
+
+      </main>
+
+    </div>
+
+    <!-- COLUMN 3: RIGHT SIDE PANEL (LINKS & INVENTORY) -->
+    <aside class="w-80 bg-white border-l border-slate-200 flex flex-col z-20 shrink-0 select-none">
+      <!-- Panel Tab Switcher -->
+      <div class="p-2.5 border-b border-slate-200 bg-slate-50">
+        <div class="grid grid-cols-2 gap-1 bg-slate-200/75 p-1 rounded-xl">
+          <button type="button" id="right-tab-links" onclick="switchRightPanelTab('links')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-network-wired text-sky-600 text-[11px]"></i>
+            <span>Links</span>
+            <span id="conn-count-badge" class="text-[10px] font-bold bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+          <button type="button" id="right-tab-scope" onclick="switchRightPanelTab('scope')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-clipboard-list text-[#5d8f24] text-[11px]"></i>
+            <span>Inventory</span>
+            <span id="scope-count-badge" class="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Active Connections List -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-2" id="active-connections-list">
+        <!-- Dynamic active connections -->
+      </div>
+
+      <!-- Tab 2: Live Inventory Summary -->
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-4 hidden" id="deal-scope-panel">
+        <!-- Dynamic inventory summary -->
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- NODE CONFIGURATION MODAL -->
+  <div id="node-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+        <div class="flex items-center space-x-2">
+          <h3 class="text-sm font-bold text-slate-900">Configure Component</h3>
+          <span id="node-modal-pricing-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"></span>
+        </div>
+        <button onclick="closeNodeModal()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Component Title</label>
+          <input type="text" id="node-title-input" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Subtitle / Specification</label>
+          <input type="text" id="node-sub-input" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
+        </div>
+
+        <!-- Dynamic Protocol Toggles for Bridge -->
+        <div id="bridge-protocols-section" class="hidden border-t border-slate-100 pt-3">
+          <label class="block text-xs font-semibold text-slate-700 mb-2">Enabled Bridge Interfaces</label>
+          <div class="space-y-2">
+            <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
+              <input type="checkbox" id="proto-saml" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium">SAML 2.0 Provider / Service</span>
+            </label>
+            <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
+              <input type="checkbox" id="proto-cas" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium">CAS Protocol Gateway</span>
+            </label>
+            <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
+              <input type="checkbox" id="proto-incommon" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              <span class="font-medium">InCommon / eduGAIN Metadata Sync</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Architectural Notes</label>
+          <textarea id="node-notes-input" rows="3" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" placeholder="Provide implementation details or requirement notes..."></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end space-x-2 mt-6 pt-3 border-t border-slate-100">
+        <button onclick="closeNodeModal()" class="px-3.5 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-semibold">Cancel</button>
+        <button onclick="saveNodeDetails()" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold">Save Component</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONNECTION EDIT PROTOCOL MODAL -->
+  <div id="conn-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4 select-none">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-sm p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Edit Connection Link</h3>
+        <button onclick="closeConnModal()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Quick Select Protocol</label>
+          <select id="conn-preset-select" onchange="setPresetProtocol(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none">
+            <option value="SAML 2.0">SAML 2.0</option>
+            <option value="OIDC">OIDC / OAuth 2.0</option>
+            <option value="CAS">CAS Protocol</option>
+            <option value="WS-Fed">WS-Federation</option>
+            <option value="REST API">REST API</option>
+            <option value="SMTP">SMTP Relay</option>
+            <option value="Event Log">Event Log Stream</option>
+            <option value="custom">-- Custom Text --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Protocol / Connection Label</label>
+          <input type="text" id="conn-label-input" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" placeholder="e.g. SAML 2.0, OIDC" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
+        <button onclick="deleteConnFromModal()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs font-semibold transition">
+          <i class="fa-solid fa-trash-can mr-1"></i> Delete
+        </button>
+        <div class="flex items-center space-x-2">
+          <button onclick="closeConnModal()" class="px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-semibold">Cancel</button>
+          <button onclick="saveConnDetails()" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold">Save Label</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    const PRODUCT_DEFINITIONS = {
+      'cirrus-bridge': {
+        type: 'cirrus-bridge',
+        title: 'Bridge',
+        subtitle: 'SAML, CAS & Federation Gateway',
+        scope: 'per-unit',
+        icon: 'fa-bridge',
+        protocols: { saml: true, cas: false, incommon: true },
+        defaultNotes: 'Cirrus Bridge supports SAML 2.0, CAS, and InCommon/eduGAIN federation integration.'
+      },
+      'cirrus-proxy': {
+        type: 'cirrus-proxy',
+        title: 'Proxy',
+        subtitle: 'Traffic Isolation & Central Gateway',
+        scope: 'per-unit',
+        icon: 'fa-sliders',
+        defaultNotes: 'Central proxy service (Priced Per Instance) to isolate authentication paths and transform attributes.'
+      },
+      'cirrus-gateway': {
+        type: 'cirrus-gateway',
+        title: 'Cirrus Gateway',
+        subtitle: 'Social Identity Link',
+        scope: 'org-wide',
+        icon: 'fa-network-wired',
+        defaultNotes: 'Service bridging external public identity providers (Google, Microsoft, Apple) into enterprise apps.'
+      },
+      'cirrus-managed-id': {
+        type: 'cirrus-managed-id',
+        title: 'Managed Identities',
+        subtitle: 'Cloud User Directory & Profiles',
+        scope: 'org-wide',
+        icon: 'fa-users-gear',
+        defaultNotes: 'Priced Per Organization centralized directory for external, guest, and non-employee identity profiles.'
+      },
+      'cirrus-idworkflow': {
+        type: 'cirrus-idworkflow',
+        title: 'IDWorkflow',
+        subtitle: 'Sponsored Guest Onboarding',
+        scope: 'org-wide',
+        icon: 'fa-diagram-project',
+        defaultNotes: 'Priced Per Organization automated lifecycle workflow for guest invitations and account registration.'
+      },
+      'cirrus-idadmin': {
+        type: 'cirrus-idadmin',
+        title: 'IDAdmin',
+        subtitle: 'Identity Admin Console',
+        scope: 'org-wide',
+        icon: 'fa-user-shield',
+        defaultNotes: 'Priced Per Organization admin console for managing guest accounts, sponsors, and permissions.'
+      },
+      'cirrus-api': {
+        type: 'cirrus-api',
+        title: 'Identities API',
+        subtitle: 'REST Provisioning Engine',
+        scope: 'org-wide',
+        icon: 'fa-code',
+        defaultNotes: 'Priced Per Organization RESTful API for programmatically managing identity objects and roles.'
+      },
+      'cirrus-mfa': {
+        type: 'cirrus-mfa',
+        title: 'One-Time Code MFA',
+        subtitle: 'Verification Passcode Step',
+        scope: 'org-wide',
+        icon: 'fa-key',
+        defaultNotes: 'Priced Per Organization MFA step enforcing one-time passcode via email/SMS for step-up security.'
+      },
+      'cirrus-logs': {
+        type: 'cirrus-logs',
+        title: 'Event Log Streaming',
+        subtitle: 'Log API / Audit Streaming',
+        scope: 'org-wide',
+        icon: 'fa-list-check',
+        defaultNotes: 'Priced Per Organization Log API streaming real-time identity authentication logs to customer SIEM platforms.'
+      },
+      'cirrus-branded': {
+        type: 'cirrus-branded',
+        title: 'OrgBrandedID',
+        subtitle: 'Custom Branded Portal',
+        scope: 'org-wide',
+        icon: 'fa-id-card-clip',
+        defaultNotes: 'Priced Per Organization service delivering fully organization-branded login experiences for guests.'
+      },
+      'cust-auth': {
+        type: 'cust-auth',
+        title: 'Authentication Provider',
+        subtitle: 'Entra ID / Okta / Shibboleth',
+        scope: 'customer',
+        icon: 'fa-server',
+        defaultNotes: 'Customer primary identity store and SAML/OIDC Identity Provider.'
+      },
+      'cust-smtp': {
+        type: 'cust-smtp',
+        title: 'SMTP Relay',
+        subtitle: 'AWS SES / SendGrid / O365',
+        scope: 'customer',
+        icon: 'fa-envelope-open-text',
+        defaultNotes: 'Customer mail server used for sending invitation & MFA notifications.'
+      },
+      'cust-script': {
+        type: 'cust-script',
+        title: 'Custom Script / Process',
+        subtitle: 'Python / Automation Client',
+        scope: 'customer',
+        icon: 'fa-code',
+        defaultNotes: 'Customer process executing calls against Cirrus Identities API.'
+      },
+      'cust-siem': {
+        type: 'cust-siem',
+        title: 'SIEM / Log Collector',
+        subtitle: 'Splunk / Datadog / Elastic',
+        scope: 'customer',
+        icon: 'fa-chart-line',
+        defaultNotes: 'Security Information & Event Management endpoint.'
+      },
+      'cust-app': {
+        type: 'cust-app',
+        title: 'Target Application (SP)',
+        subtitle: 'Canvas / Workday / Other',
+        scope: 'customer',
+        icon: 'fa-laptop-code',
+        defaultNotes: 'Customer application consuming authentication responses.'
+      }
+    };
+
+    const ARCHITECTURE_TEMPLATES = {
+      'incommon-cas-migration': {
+        name: 'InCommon & Legacy CAS Migration',
+        nodes: [
+          {
+            id: 'tpl-node-auth',
+            type: 'cust-auth',
+            title: 'Authentication Provider',
+            subtitle: 'Entra ID / Okta',
+            x: 780,
+            y: 720
+          },
+          {
+            id: 'tpl-node-bridge',
+            type: 'cirrus-bridge',
+            title: 'Bridge',
+            subtitle: 'SAML, CAS & Federation Gateway',
+            protocols: { saml: true, cas: true, incommon: true },
+            x: 1152,
+            y: 704
+          },
+          {
+            id: 'tpl-node-sp-incommon',
+            type: 'cust-app',
+            title: 'InCommon / eduGAIN SP',
+            subtitle: 'Multilateral Federated Service',
+            x: 1536,
+            y: 608
+          },
+          {
+            id: 'tpl-node-sp-cas',
+            type: 'cust-app',
+            title: 'Legacy CAS Application',
+            subtitle: 'Campus CAS Service Provider',
+            x: 1536,
+            y: 816
+          }
+        ],
+        connections: [
+          {
+            id: 'tpl-conn-1',
+            fromNodeId: 'tpl-node-auth',
+            fromAnchor: 'right',
+            toNodeId: 'tpl-node-bridge',
+            toAnchor: 'left',
+            label: 'SAML 2.0'
+          },
+          {
+            id: 'tpl-conn-2',
+            fromNodeId: 'tpl-node-bridge',
+            fromAnchor: 'right',
+            toNodeId: 'tpl-node-sp-incommon',
+            toAnchor: 'left',
+            label: 'SAML 2.0'
+          },
+          {
+            id: 'tpl-conn-3',
+            fromNodeId: 'tpl-node-bridge',
+            fromAnchor: 'right',
+            toNodeId: 'tpl-node-sp-cas',
+            toAnchor: 'left',
+            label: 'CAS'
+          }
+        ]
+      },
+      'multi-idp-proxy-discovery': {
+        name: 'Multi-IdP Discovery & Branded Login',
+        nodes: [
+          {
+            id: 'tpl2-node-auth',
+            type: 'cust-auth',
+            title: 'Authentication Provider',
+            subtitle: 'Primary Campus IdP',
+            x: 768,
+            y: 592
+          },
+          {
+            id: 'tpl2-node-gateway',
+            type: 'cirrus-gateway',
+            title: 'Cirrus Gateway',
+            subtitle: 'Social & External IdPs',
+            x: 768,
+            y: 752
+          },
+          {
+            id: 'tpl2-node-branded',
+            type: 'cirrus-branded',
+            title: 'OrgBrandedID',
+            subtitle: 'Branded Guest IdP',
+            x: 768,
+            y: 912
+          },
+          {
+            id: 'tpl2-node-proxy',
+            type: 'cirrus-proxy',
+            title: 'Proxy',
+            subtitle: 'Discovery & Protocol Routing',
+            x: 1184,
+            y: 752
+          },
+          {
+            id: 'tpl2-node-app',
+            type: 'cust-app',
+            title: 'Target Application / SP',
+            subtitle: 'Enterprise SaaS / Portal',
+            x: 1552,
+            y: 752
+          }
+        ],
+        connections: [
+          {
+            id: 'tpl2-conn-1',
+            fromNodeId: 'tpl2-node-auth',
+            fromAnchor: 'right',
+            toNodeId: 'tpl2-node-proxy',
+            toAnchor: 'left',
+            label: 'SAML 2.0'
+          },
+          {
+            id: 'tpl2-conn-2',
+            fromNodeId: 'tpl2-node-gateway',
+            fromAnchor: 'right',
+            toNodeId: 'tpl2-node-proxy',
+            toAnchor: 'left',
+            label: 'OIDC'
+          },
+          {
+            id: 'tpl2-conn-3',
+            fromNodeId: 'tpl2-node-branded',
+            fromAnchor: 'right',
+            toNodeId: 'tpl2-node-proxy',
+            toAnchor: 'left',
+            label: 'OIDC'
+          },
+          {
+            id: 'tpl2-conn-4',
+            fromNodeId: 'tpl2-node-proxy',
+            fromAnchor: 'right',
+            toNodeId: 'tpl2-node-app',
+            toAnchor: 'left',
+            label: 'SAML 2.0'
+          }
+        ]
+      }
+    };
+
+    const NODE_SVG_ICONS = {
+      'fa-bridge': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18M3 14h18M6 9v9M18 9v9M9 9a3 3 0 0 0 6 0"/></svg>',
+      'fa-sliders': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="11" cy="17" r="2.2" fill="currentColor"/></svg>',
+      'fa-network-wired': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>',
+      'fa-users-gear': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M3 19v-1a5 5 0 0 1 10 0v1"/><circle cx="18" cy="14" r="2.5"/><path d="M18 10v1.5M18 16.5V18M14 14h1.5M20.5 14H22"/></svg>',
+      'fa-diagram-project': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="15" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M12 6.5v11h3"/></svg>',
+      'fa-user-shield': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M3 19v-1a5 5 0 0 1 8.5-3.5"/><path d="M17 11l4 1.8v3.2c0 2.5-1.7 4.4-4 5-2.3-.6-4-2.5-4-5v-3.2L17 11z"/></svg>',
+      'fa-code': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="13.5" y1="5" x2="10.5" y2="19"/></svg>',
+      'fa-key': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M18 5l2.5 2.5"/></svg>',
+      'fa-list-check': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 7 5 9 8 5"/><line x1="11" y1="7" x2="21" y2="7"/><polyline points="3 15 5 17 8 13"/><line x1="11" y1="15" x2="21" y2="15"/></svg>',
+      'fa-id-card-clip': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16a3 3 0 0 1 5 0"/><line x1="14" y1="10" x2="18" y2="10"/><line x1="14" y1="14" x2="17" y2="14"/></svg>',
+      'fa-server': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><circle cx="7" cy="7" r="1" fill="currentColor"/><circle cx="7" cy="17" r="1" fill="currentColor"/></svg>',
+      'fa-envelope-open-text': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><polyline points="3 8 12 14 21 8"/></svg>',
+      'fa-chart-line': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><polyline points="5 15 10 10 14 13 20 6"/></svg>',
+      'fa-laptop-code': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>'
+    };
+
+    let nodes = [];
+    let connections = [];
+    let activeNodeId = null;
+    let activeConnId = null;
+
+    let isDrawingConnection = false;
+    let connectionStart = { nodeId: null, anchor: null };
+    let hoveredTargetPort = null;
+
+    let zoomLevel = 1;
+    let draggedType = null;
+    const MIN_WORKSPACE_WIDTH = 1180;
+    let activeRightTab = 'links';
+
+    let canvasMode = 'select';
+    let isSpaceHeld = false;
+    let isPanning = false;
+    let panOrigin = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
+
+    function isPanModeActive() {
+      return canvasMode === 'hand' || isSpaceHeld;
+    }
+
+    function setCanvasMode(mode) {
+      canvasMode = mode;
+      const selectBtn = document.getElementById('tool-select-btn');
+      const handBtn = document.getElementById('tool-hand-btn');
+      if (selectBtn && handBtn) {
+        selectBtn.className = mode === 'select'
+          ? 'p-1.5 rounded-md transition bg-sky-100 text-sky-700'
+          : 'p-1.5 rounded-md transition text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+        handBtn.className = mode === 'hand'
+          ? 'p-1.5 rounded-md transition bg-sky-100 text-sky-700'
+          : 'p-1.5 rounded-md transition text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+      }
+      updatePanCursor();
+    }
+
+    function updatePanCursor() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (!wrapper) return;
+      wrapper.classList.toggle('pan-active', isPanning);
+      wrapper.classList.toggle('pan-ready', !isPanning && isPanModeActive());
+    }
+
+    function initPanHandlers() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (wrapper && !window.location.hash.startsWith('#diagram=')) {
+        wrapper.scrollLeft = 700;
+        wrapper.scrollTop = 550;
+      }
+
+      wrapper.addEventListener('mousedown', (e) => {
+        const isMiddleClick = e.button === 1;
+        const isLeftPan = e.button === 0 && isPanModeActive();
+        if (!isMiddleClick && !isLeftPan) return;
+
+        e.preventDefault();
+        isPanning = true;
+        panOrigin = {
+          x: e.clientX,
+          y: e.clientY,
+          scrollLeft: wrapper.scrollLeft,
+          scrollTop: wrapper.scrollTop
+        };
+        updatePanCursor();
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        wrapper.scrollLeft = panOrigin.scrollLeft - (e.clientX - panOrigin.x);
+        wrapper.scrollTop = panOrigin.scrollTop - (e.clientY - panOrigin.y);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isPanning) return;
+        isPanning = false;
+        updatePanCursor();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          isSpaceHeld = true;
+          updatePanCursor();
+        } else if (e.key === 'h' || e.key === 'H') {
+          setCanvasMode('hand');
+        } else if (e.key === 'v' || e.key === 'V' || e.key === 'Escape') {
+          setCanvasMode('select');
+          closeTemplatesMenu();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          isSpaceHeld = false;
+          updatePanCursor();
+        }
+      });
+    }
+
+    function clientToCanvasCoords(clientX, clientY) {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left + wrapper.scrollLeft) / zoomLevel,
+        y: (clientY - rect.top + wrapper.scrollTop) / zoomLevel
+      };
+    }
+
+    function toggleTemplatesMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('templates-menu');
+      if (menu) menu.classList.toggle('hidden');
+    }
+
+    function closeTemplatesMenu() {
+      const menu = document.getElementById('templates-menu');
+      if (menu) menu.classList.add('hidden');
+    }
+
+    function loadTemplate(templateKey) {
+      const tpl = ARCHITECTURE_TEMPLATES[templateKey];
+      if (!tpl) return;
+      closeTemplatesMenu();
+
+      isDrawingConnection = false;
+      connectionStart = { nodeId: null, anchor: null };
+      hoveredTargetPort = null;
+      const dragLine = document.getElementById('drag-line');
+      if (dragLine) dragLine.classList.add('hidden');
+
+      const container = document.getElementById('nodes-container');
+      if (container) container.innerHTML = '';
+
+      nodes = tpl.nodes.map(item => {
+        const def = PRODUCT_DEFINITIONS[item.type] || {};
+        return {
+          id: item.id,
+          type: item.type,
+          title: item.title || def.title,
+          subtitle: item.subtitle || def.subtitle,
+          scope: def.scope || 'customer',
+          icon: def.icon || 'fa-server',
+          protocols: item.protocols ? { ...item.protocols } : (def.protocols ? { ...def.protocols } : null),
+          notes: item.notes || def.defaultNotes || '',
+          x: item.x,
+          y: item.y
+        };
+      });
+
+      connections = tpl.connections.map(c => ({ ...c }));
+
+      nodes.forEach(renderNode);
+      renderConnections();
+      renderActiveConnectionsList();
+      renderDealScope();
+      checkEmptyState();
+      syncDiagramHash();
+
+      const minX = Math.min(...nodes.map(n => n.x));
+      const minY = Math.min(...nodes.map(n => n.y));
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (wrapper) {
+        wrapper.scrollLeft = Math.max(0, minX - 80);
+        wrapper.scrollTop = Math.max(0, minY - 80);
+      }
+
+      showToast(`Loaded "${tpl.name}" template`);
+    }
+
+    function checkViewportWidth() {
+      const overlay = document.getElementById('viewport-warning-overlay');
+      const widthReadout = document.getElementById('current-viewport-width');
+      if (!overlay) return;
+
+      const currentWidth = window.innerWidth;
+      if (widthReadout) {
+        widthReadout.textContent = `${currentWidth}px`;
+      }
+
+      if (currentWidth < MIN_WORKSPACE_WIDTH) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    window.addEventListener('resize', checkViewportWidth);
+    window.addEventListener('hashchange', () => loadDiagramFromHash(false));
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#templates-dropdown-wrap')) {
+        closeTemplatesMenu();
+      }
+    });
+
+    function encodeDiagramPayload(payload) {
+      const json = JSON.stringify(payload);
+      if (window.LZString && typeof LZString.compressToEncodedURIComponent === 'function') {
+        return 'lz:' + LZString.compressToEncodedURIComponent(json);
+      }
+      const bytes = new TextEncoder().encode(json);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return 'b64:' + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeDiagramPayload(encoded) {
+      if (!encoded) return null;
+      let json = null;
+      if (encoded.startsWith('lz:') && window.LZString && typeof LZString.decompressFromEncodedURIComponent === 'function') {
+        json = LZString.decompressFromEncodedURIComponent(encoded.slice(3));
+      } else if (encoded.startsWith('b64:')) {
+        const b64 = encoded.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+        const padded = b64 + '==='.slice((b64.length + 3) % 4);
+        const binary = atob(padded);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        json = new TextDecoder().decode(bytes);
+      } else if (window.LZString && typeof LZString.decompressFromEncodedURIComponent === 'function') {
+        json = LZString.decompressFromEncodedURIComponent(encoded);
+      }
+      return json ? JSON.parse(json) : null;
+    }
+
+    function syncDiagramHash() {
+      try {
+        if (!nodes.length && !connections.length) {
+          if (window.location.hash.startsWith('#diagram=')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+          return;
+        }
+        const payload = { v: 1, nodes, connections };
+        const encoded = encodeDiagramPayload(payload);
+        window.history.replaceState(null, '', '#diagram=' + encoded);
+      } catch (err) {
+        console.warn('Unable to sync diagram URL hash:', err);
+      }
+    }
+
+    function loadDiagramFromHash(isInitialLoad = false) {
+      try {
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#diagram=')) return false;
+
+        const encoded = hash.slice('#diagram='.length);
+        const data = decodeDiagramPayload(encoded);
+        if (!data || !Array.isArray(data.nodes)) return false;
+
+        document.getElementById('nodes-container').innerHTML = '';
+        nodes = data.nodes.map(n => ({
+          ...n,
+          x: typeof n.x === 'number' ? n.x : 748,
+          y: typeof n.y === 'number' ? n.y : 598
+        }));
+        connections = Array.isArray(data.connections) ? data.connections : [];
+
+        nodes.forEach(renderNode);
+        renderConnections();
+        renderActiveConnectionsList();
+        renderDealScope();
+        checkEmptyState();
+
+        if (nodes.length > 0) {
+          const minX = Math.min(...nodes.map(n => n.x));
+          const minY = Math.min(...nodes.map(n => n.y));
+          const wrapper = document.getElementById('canvas-wrapper');
+          if (wrapper) {
+            wrapper.scrollLeft = Math.max(0, minX - 80);
+            wrapper.scrollTop = Math.max(0, minY - 80);
+          }
+          if (!isInitialLoad) {
+            showToast('Shared architecture loaded');
+          }
+        }
+        return true;
+      } catch (err) {
+        console.error('Failed to load diagram from URL hash:', err);
+        showToast('Invalid or corrupted share link', 'error');
+        return false;
+      }
+    }
+
+    function copyShareLink() {
+      if (nodes.length === 0) {
+        showToast('Add components to the canvas before sharing', 'error');
+        return;
+      }
+      syncDiagramHash();
+      const shareUrl = window.location.href;
+
+      const copyWithTextareaFallback = () => {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(textarea);
+        if (copied) {
+          showToast('Shareable diagram link copied to clipboard');
+        } else {
+          showToast('Link updated in address bar—copy URL to share');
+        }
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(shareUrl)
+          .then(() => showToast('Shareable diagram link copied to clipboard'))
+          .catch(() => copyWithTextareaFallback());
+      } else {
+        copyWithTextareaFallback();
+      }
+    }
+
+    window.onload = function() {
+      checkViewportWidth();
+      loadDiagramFromHash(true);
+      checkEmptyState();
+      renderActiveConnectionsList();
+      renderDealScope();
+      initPanHandlers();
+      initNodesDelegation();
+
+      const canvas = document.getElementById('diagram-canvas');
+      canvas.addEventListener('mousemove', handleCanvasMouseMove);
+      document.addEventListener('mouseup', handleGlobalMouseUp);
+      document.addEventListener('dragend', () => { draggedType = null; });
+    };
+
+    function initNodesDelegation() {
+      const container = document.getElementById('nodes-container');
+      if (!container) return;
+
+      container.addEventListener('mousedown', (e) => {
+        const actionBtn = e.target.closest('[data-node-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+        }
+      });
+
+      container.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('[data-node-action]');
+        if (!actionBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const nodeEl = actionBtn.closest('.diagram-node');
+        const nodeId = actionBtn.dataset.nodeId || (nodeEl && nodeEl.id);
+        if (!nodeId) return;
+
+        if (actionBtn.dataset.nodeAction === 'delete') {
+          deleteNode(nodeId);
+        } else if (actionBtn.dataset.nodeAction === 'config') {
+          openNodeModal(nodeId);
+        }
+      });
+    }
+
+    function handleDragStart(e, productType) {
+      draggedType = productType;
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'copy';
+        try {
+          e.dataTransfer.setData('text/plain', productType);
+        } catch (_) {}
+      }
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+
+      let productType = draggedType;
+      if (e.dataTransfer) {
+        try {
+          const transferred = e.dataTransfer.getData('text/plain');
+          if (transferred && PRODUCT_DEFINITIONS[transferred]) {
+            productType = transferred;
+          }
+        } catch (_) {}
+      }
+      draggedType = null;
+
+      if (!productType || !PRODUCT_DEFINITIONS[productType]) return;
+
+      const pt = clientToCanvasCoords(e.clientX, e.clientY);
+      const rawX = pt.x - 128;
+      const rawY = pt.y - 52;
+      const snappedX = Math.max(16, Math.round(rawX / 16) * 16);
+      const snappedY = Math.max(16, Math.round(rawY / 16) * 16);
+
+      addNodeToCanvas(productType, snappedX, snappedY);
+    }
+
+    function quickAddComponent(productType) {
+      if (!PRODUCT_DEFINITIONS[productType]) return;
+      const wrapper = document.getElementById('canvas-wrapper');
+      const offset = (nodes.length % 6) * 28;
+      const centerX = (wrapper.scrollLeft + wrapper.clientWidth * 0.5) / zoomLevel - 128 + offset;
+      const centerY = (wrapper.scrollTop + wrapper.clientHeight * 0.45) / zoomLevel - 52 + offset;
+      const snappedX = Math.max(16, Math.round(centerX / 16) * 16);
+      const snappedY = Math.max(16, Math.round(centerY / 16) * 16);
+
+      addNodeToCanvas(productType, snappedX, snappedY);
+    }
+
+    function addNodeToCanvas(productType, x, y) {
+      const def = PRODUCT_DEFINITIONS[productType];
+      if (!def) return;
+
+      const wrapper = document.getElementById('canvas-wrapper');
+      const savedScrollLeft = wrapper ? wrapper.scrollLeft : 0;
+      const savedScrollTop = wrapper ? wrapper.scrollTop : 0;
+
+      const node = {
+        id: 'node-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        type: def.type,
+        title: def.title,
+        subtitle: def.subtitle,
+        scope: def.scope,
+        icon: def.icon,
+        protocols: def.protocols ? { ...def.protocols } : null,
+        notes: def.defaultNotes || '',
+        x,
+        y
+      };
+
+      nodes.push(node);
+      renderNode(node);
+      renderDealScope();
+      checkEmptyState();
+      if (wrapper) {
+        wrapper.scrollLeft = savedScrollLeft;
+        wrapper.scrollTop = savedScrollTop;
+      }
+      syncDiagramHash();
+    }
+
+    function renderNode(node) {
+      const container = document.getElementById('nodes-container');
+      const existing = document.getElementById(node.id);
+      if (existing) existing.remove();
+
+      let borderClass = 'customer-node';
+      let badgeHtml = `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0">CUSTOMER</span>`;
+      let iconBgClass = 'bg-slate-100 text-slate-700';
+
+      if (node.scope === 'per-unit') {
+        borderClass = 'cirrus-per-unit-node';
+        badgeHtml = `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-sky-50 text-sky-700 border border-sky-200 font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0">PRICED PER INSTANCE</span>`;
+        iconBgClass = 'bg-sky-100 text-sky-700';
+      } else if (node.scope === 'org-wide') {
+        borderClass = 'cirrus-org-wide-node';
+        badgeHtml = `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50 font-bold px-2 py-1 rounded-full uppercase tracking-wider shrink-0">PRICED PER ORGANIZATION</span>`;
+        iconBgClass = 'bg-[#8BC646]/20 text-[#2d4d0e]';
+      }
+
+      const el = document.createElement('div');
+      el.id = node.id;
+      el.className = `diagram-node absolute w-64 rounded-xl bg-white transition-shadow cursor-move select-none pointer-events-auto ${borderClass}`;
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+
+      let protoTags = '';
+      if (node.protocols) {
+        if (node.protocols.saml) protoTags += `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-sky-100 text-sky-800 font-bold px-1.5 py-1 rounded">SAML</span>`;
+        if (node.protocols.cas) protoTags += `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-amber-100 text-amber-800 font-bold px-1.5 py-1 rounded">CAS</span>`;
+        if (node.protocols.incommon) protoTags += `<span class="node-badge inline-flex items-center justify-center text-[9px] leading-none bg-emerald-100 text-emerald-800 font-bold px-1.5 py-1 rounded">InCommon</span>`;
+      }
+
+      const iconSvg = NODE_SVG_ICONS[node.icon] || `<i class="fa-solid ${node.icon} text-sm"></i>`;
+
+      el.innerHTML = `
+        <div class="p-3 select-none">
+          <div class="flex items-center justify-between mb-2">
+            ${badgeHtml}
+            <div class="node-actions flex items-center space-x-1 relative z-30 pointer-events-auto">
+              <button type="button" data-node-action="config" data-node-id="${node.id}" class="p-1.5 rounded text-slate-400 hover:text-sky-600 hover:bg-sky-50 text-xs cursor-pointer pointer-events-auto" title="Edit Component">
+                <i class="fa-solid fa-gear pointer-events-none"></i>
+              </button>
+              <button type="button" data-node-action="delete" data-node-id="${node.id}" class="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs cursor-pointer pointer-events-auto" title="Remove">
+                <i class="fa-solid fa-xmark pointer-events-none"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-start space-x-2.5">
+            <div class="node-icon-box h-8 w-8 rounded-lg ${iconBgClass} flex items-center justify-center shrink-0">
+              ${iconSvg}
+            </div>
+            <div class="node-text-wrap overflow-hidden">
+              <h4 class="node-title text-xs font-bold text-slate-900 truncate">${escapeHtml(node.title)}</h4>
+              <p class="node-subtitle text-[11px] text-slate-500 truncate">${escapeHtml(node.subtitle)}</p>
+            </div>
+          </div>
+
+          ${protoTags ? `<div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-1">${protoTags}</div>` : ''}
+        </div>
+
+        <!-- Connection Anchors -->
+        <div class="anchor-point top-anchor" style="top: -6px; left: 50%; transform: translateX(-50%);" onmousedown="startConnection(event, '${node.id}', 'top')"></div>
+        <div class="anchor-point right-anchor" style="top: 50%; right: -6px; transform: translateY(-50%);" onmousedown="startConnection(event, '${node.id}', 'right')"></div>
+        <div class="anchor-point bottom-anchor" style="bottom: -6px; left: 50%; transform: translateX(-50%);" onmousedown="startConnection(event, '${node.id}', 'bottom')"></div>
+        <div class="anchor-point left-anchor" style="top: 50%; left: -6px; transform: translateY(-50%);" onmousedown="startConnection(event, '${node.id}', 'left')"></div>
+      `;
+
+      setupNodeDragging(el, node);
+      container.appendChild(el);
+      requestAnimationFrame(() => renderConnections());
+    }
+
+    function setupNodeDragging(el, node) {
+      let isDragging = false;
+      let startX, startY, initialX, initialY;
+
+      el.addEventListener('mousedown', function(e) {
+        if (isPanModeActive() || e.button !== 0) return;
+        if (e.target.classList.contains('anchor-point') || e.target.closest('button')) return;
+
+        e.preventDefault();
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        initialX = node.x;
+        initialY = node.y;
+
+        const onMouseMove = (moveEvent) => {
+          if (!isDragging) return;
+          const dx = (moveEvent.clientX - startX) / zoomLevel;
+          const dy = (moveEvent.clientY - startY) / zoomLevel;
+
+          node.x = Math.max(10, initialX + dx);
+          node.y = Math.max(10, initialY + dy);
+
+          el.style.left = node.x + 'px';
+          el.style.top = node.y + 'px';
+
+          renderConnections();
+        };
+
+        const onMouseUp = () => {
+          isDragging = false;
+          syncDiagramHash();
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+        };
+
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+      });
+    }
+
+    function deleteNode(id) {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const savedScrollLeft = wrapper ? wrapper.scrollLeft : 0;
+      const savedScrollTop = wrapper ? wrapper.scrollTop : 0;
+
+      if (isDrawingConnection && connectionStart.nodeId === id) {
+        isDrawingConnection = false;
+        connectionStart = { nodeId: null, anchor: null };
+        hoveredTargetPort = null;
+        const dragLine = document.getElementById('drag-line');
+        if (dragLine) dragLine.classList.add('hidden');
+      }
+      if (activeNodeId === id) {
+        closeNodeModal();
+      }
+      if (activeConnId && connections.some(c => c.id === activeConnId && (c.fromNodeId === id || c.toNodeId === id))) {
+        closeConnModal();
+      }
+
+      connections = connections.filter(c => c.fromNodeId !== id && c.toNodeId !== id);
+      nodes = nodes.filter(n => n.id !== id);
+
+      const el = document.getElementById(id);
+      if (el) el.remove();
+
+      renderConnections();
+      renderActiveConnectionsList();
+      renderDealScope();
+      checkEmptyState();
+      if (wrapper) {
+        wrapper.scrollLeft = savedScrollLeft;
+        wrapper.scrollTop = savedScrollTop;
+      }
+      try {
+        syncDiagramHash();
+      } catch (err) {
+        console.warn('Hash sync skipped:', err);
+      }
+      showToast('Component removed');
+    }
+
+    function checkEmptyState() {
+      const prompt = document.getElementById('empty-canvas-prompt');
+      if (!prompt) return;
+      if (nodes.length === 0) {
+        prompt.classList.remove('hidden');
+        prompt.style.display = 'flex';
+      } else {
+        prompt.classList.add('hidden');
+        prompt.style.display = 'none';
+      }
+    }
+
+    function clearCanvas() {
+      if (nodes.length === 0) return;
+      isDrawingConnection = false;
+      connectionStart = { nodeId: null, anchor: null };
+      hoveredTargetPort = null;
+      const dragLine = document.getElementById('drag-line');
+      if (dragLine) dragLine.classList.add('hidden');
+
+      nodes = [];
+      connections = [];
+      const container = document.getElementById('nodes-container');
+      if (container) container.innerHTML = '';
+      renderConnections();
+      renderActiveConnectionsList();
+      renderDealScope();
+      checkEmptyState();
+      syncDiagramHash();
+      showToast('Canvas cleared');
+    }
+
+    // ==========================================
+    // RIGHT SIDEBAR: TABS & INVENTORY SUMMARY
+    // ==========================================
+    function switchRightPanelTab(tab) {
+      activeRightTab = tab;
+      const linksBtn = document.getElementById('right-tab-links');
+      const scopeBtn = document.getElementById('right-tab-scope');
+      const linksList = document.getElementById('active-connections-list');
+      const scopePanel = document.getElementById('deal-scope-panel');
+      if (!linksBtn || !scopeBtn || !linksList || !scopePanel) return;
+
+      if (tab === 'scope') {
+        scopeBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5';
+        linksBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        linksList.classList.add('hidden');
+        scopePanel.classList.remove('hidden');
+        renderDealScope();
+      } else {
+        linksBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-1.5';
+        scopeBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        scopePanel.classList.add('hidden');
+        linksList.classList.remove('hidden');
+      }
+    }
+
+    function getDealScopeData() {
+      const perInstanceNodes = nodes.filter(n => n.scope === 'per-unit');
+      const orgWideNodes = nodes.filter(n => n.scope === 'org-wide');
+      const customerNodes = nodes.filter(n => n.scope === 'customer');
+
+      const perInstanceMap = new Map();
+      perInstanceNodes.forEach(n => {
+        const key = n.type;
+        if (!perInstanceMap.has(key)) {
+          perInstanceMap.set(key, {
+            type: n.type,
+            name: (PRODUCT_DEFINITIONS[n.type] && PRODUCT_DEFINITIONS[n.type].title) || n.title,
+            count: 0,
+            labels: []
+          });
+        }
+        const entry = perInstanceMap.get(key);
+        entry.count += 1;
+        entry.labels.push(n.title);
+      });
+
+      const orgWideMap = new Map();
+      orgWideNodes.forEach(n => {
+        const key = n.type;
+        if (!orgWideMap.has(key)) {
+          orgWideMap.set(key, {
+            type: n.type,
+            name: (PRODUCT_DEFINITIONS[n.type] && PRODUCT_DEFINITIONS[n.type].title) || n.title,
+            diagramCount: 0
+          });
+        }
+        orgWideMap.get(key).diagramCount += 1;
+      });
+
+      const prerequisites = [];
+      const hasSmtpNode = customerNodes.some(n => n.type === 'cust-smtp');
+      const needsSmtp = orgWideNodes.some(n => n.type === 'cirrus-idworkflow' || n.type === 'cirrus-mfa');
+      if (needsSmtp && !hasSmtpNode) {
+        prerequisites.push('Customer-provided SMTP Relay needed for IDWorkflow / One-Time Code MFA notifications.');
+      }
+      customerNodes.forEach(n => {
+        prerequisites.push(`${n.title}${n.subtitle ? ` (${n.subtitle})` : ''}`);
+      });
+
+      const cirrusCount = perInstanceNodes.length + orgWideMap.size;
+      return {
+        perInstance: Array.from(perInstanceMap.values()),
+        perInstanceTotal: perInstanceNodes.length,
+        orgWide: Array.from(orgWideMap.values()),
+        customerNodes,
+        prerequisites,
+        cirrusCount
+      };
+    }
+
+    function renderDealScope() {
+      const panel = document.getElementById('deal-scope-panel');
+      const badge = document.getElementById('scope-count-badge');
+      const scope = getDealScopeData();
+
+      if (badge) badge.textContent = scope.cirrusCount;
+      if (!panel) return;
+
+      if (nodes.length === 0) {
+        panel.innerHTML = `
+          <div class="text-center py-8 px-3 text-slate-400">
+            <i class="fa-solid fa-clipboard-list text-lg mb-2 opacity-60"></i>
+            <p class="text-xs font-medium text-slate-500">No components added yet</p>
+            <p class="text-[11px] mt-1 leading-relaxed">Drag Cirrus and Customer components onto the canvas to generate a live inventory &amp; prerequisite summary.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const perInstanceHtml = scope.perInstance.length > 0
+        ? scope.perInstance.map(item => `
+            <div class="flex items-center justify-between gap-2 py-2 px-2.5 bg-sky-50/70 border border-sky-200/80 rounded-lg">
+              <p class="text-xs font-bold text-slate-900 truncate min-w-0">${escapeHtml(item.name)}</p>
+              <span class="text-xs font-extrabold text-sky-700 bg-white border border-sky-200 px-2 py-0.5 rounded-md shrink-0">
+                ${item.count}×
+              </span>
+            </div>
+          `).join('')
+        : `<p class="text-[11px] text-slate-400 italic">None added (Bridge / Proxy)</p>`;
+
+      const orgWideHtml = scope.orgWide.length > 0
+        ? scope.orgWide.map(item => `
+            <div class="flex items-center justify-between gap-2 py-2 px-2.5 bg-[#8BC646]/12 border border-[#8BC646]/45 rounded-lg">
+              <p class="text-xs font-bold text-slate-900 truncate min-w-0">${escapeHtml(item.name)}</p>
+              <span class="text-[10px] font-bold text-[#2d4d0e] bg-white border border-[#8BC646]/50 px-2 py-0.5 rounded-md shrink-0">
+                1 Org
+              </span>
+            </div>
+          `).join('')
+        : `<p class="text-[11px] text-slate-400 italic">None added</p>`;
+
+      const prereqHtml = scope.prerequisites.length > 0
+        ? scope.prerequisites.map(text => `
+            <li class="flex items-start gap-2 text-[11px] text-slate-700 leading-snug">
+              <i class="fa-solid fa-circle-check text-slate-400 text-[10px] mt-0.5 shrink-0"></i>
+              <span>${escapeHtml(text)}</span>
+            </li>
+          `).join('')
+        : `<li class="text-[11px] text-slate-400 italic">No customer systems added yet</li>`;
+
+      panel.innerHTML = `
+        <!-- Quick Overview Strip -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-sky-700">Per Instance</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5">${scope.perInstanceTotal}</p>
+            <p class="text-[10px] text-slate-500">Bridge / Proxy units</p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#8BC646]/15 border border-[#8BC646]/50">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-[#2d4d0e]">Per Org Modules</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5">${scope.orgWide.length}</p>
+            <p class="text-[10px] text-slate-500">Unlimited org usage</p>
+          </div>
+        </div>
+
+        <!-- Priced Per Instance Section -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h4 class="text-[10px] font-bold uppercase tracking-wider text-sky-800">Priced Per Instance</h4>
+            <span class="text-[10px] text-slate-400">Confirm Prod + Non-Prod</span>
+          </div>
+          <div class="space-y-1.5">
+            ${perInstanceHtml}
+          </div>
+        </div>
+
+        <!-- Priced Per Organization Section -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h4 class="text-[10px] font-bold uppercase tracking-wider text-[#2d4d0e]">Priced Per Organization</h4>
+            <span class="text-[10px] text-slate-400">Deduplicated</span>
+          </div>
+          <div class="space-y-1.5">
+            ${orgWideHtml}
+          </div>
+        </div>
+
+        <!-- Customer Environment & Prerequisites -->
+        <div>
+          <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Customer Stack &amp; Prerequisites</h4>
+          <ul class="space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            ${prereqHtml}
+          </ul>
+        </div>
+
+        <!-- Copy Summary CTA -->
+        <div class="pt-1">
+          <button type="button" onclick="copyDealScopeSummary()" class="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-copy text-[#8BC646]"></i>
+            <span>Copy Inventory Summary</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function copyDealScopeSummary() {
+      if (nodes.length === 0) {
+        showToast('Add components before copying summary', 'error');
+        return;
+      }
+
+      syncDiagramHash();
+      const scope = getDealScopeData();
+      const lines = [
+        'CIRRUS IDENTITY — ARCHITECTURE & INVENTORY SUMMARY',
+        '==================================================',
+        '',
+        `Priced Per Instance (${scope.perInstanceTotal} total):`
+      ];
+
+      if (scope.perInstance.length > 0) {
+        scope.perInstance.forEach(item => {
+          lines.push(`  • ${item.name}: ${item.count} instance(s) [${item.labels.join(', ')}]`);
+        });
+      } else {
+        lines.push('  • None');
+      }
+
+      lines.push('', `Priced Per Organization (${scope.orgWide.length} module(s)):`);
+      if (scope.orgWide.length > 0) {
+        scope.orgWide.forEach(item => {
+          lines.push(`  • ${item.name} (Organization-wide license)`);
+        });
+      } else {
+        lines.push('  • None');
+      }
+
+      lines.push('', 'Customer Stack & Prerequisites:');
+      if (scope.prerequisites.length > 0) {
+        scope.prerequisites.forEach(p => lines.push(`  • ${p}`));
+      } else {
+        lines.push('  • None specified');
+      }
+
+      const notedNodes = nodes.filter(n => n.notes && n.notes.trim() && (!PRODUCT_DEFINITIONS[n.type] || n.notes !== PRODUCT_DEFINITIONS[n.type].defaultNotes));
+      if (notedNodes.length > 0) {
+        lines.push('', 'Custom Component Notes:');
+        notedNodes.forEach(n => lines.push(`  • ${n.title}: ${n.notes.trim()}`));
+      }
+
+      lines.push('', `Interactive Diagram Link: ${window.location.href}`);
+      const summaryText = lines.join('\n');
+
+      const fallbackCopy = () => {
+        const textarea = document.createElement('textarea');
+        textarea.value = summaryText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(textarea);
+        if (copied) {
+          showToast('Inventory summary copied to clipboard');
+        } else {
+          showToast('Unable to copy summary', 'error');
+        }
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(summaryText)
+          .then(() => showToast('Inventory summary copied to clipboard'))
+          .catch(() => fallbackCopy());
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    // ==========================================
+    // CONNECTION DRAWING & PORT LOCKING
+    // ==========================================
+    function getAnchorCoordinates(nodeId, anchor) {
+      const node = nodes.find(n => n.id === nodeId);
+      if (!node) return { x: 0, y: 0 };
+
+      const el = document.getElementById(nodeId);
+      const width = el ? el.offsetWidth : 256;
+      const height = el ? el.offsetHeight : 104;
+
+      switch (anchor) {
+        case 'top':
+          return { x: node.x + width / 2, y: node.y };
+        case 'right':
+          return { x: node.x + width, y: node.y + height / 2 };
+        case 'bottom':
+          return { x: node.x + width / 2, y: node.y + height };
+        case 'left':
+          return { x: node.x, y: node.y + height / 2 };
+        default:
+          return { x: node.x + width / 2, y: node.y + height / 2 };
+      }
+    }
+
+    function getAnchorNormal(anchor) {
+      switch (anchor) {
+        case 'top': return { dx: 0, dy: -1 };
+        case 'right': return { dx: 1, dy: 0 };
+        case 'bottom': return { dx: 0, dy: 1 };
+        case 'left': return { dx: -1, dy: 0 };
+        default: return { dx: 0, dy: 0 };
+      }
+    }
+
+    function startConnection(e, nodeId, anchor) {
+      if (isPanModeActive() || e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      isDrawingConnection = true;
+      connectionStart = { nodeId, anchor };
+      hoveredTargetPort = null;
+
+      const startCoords = getAnchorCoordinates(nodeId, anchor);
+      const dragLine = document.getElementById('drag-line');
+      dragLine.setAttribute('x1', startCoords.x);
+      dragLine.setAttribute('y1', startCoords.y);
+      dragLine.setAttribute('x2', startCoords.x);
+      dragLine.setAttribute('y2', startCoords.y);
+      dragLine.classList.remove('hidden');
+    }
+
+    function findNearestTargetPort(canvasX, canvasY, excludeNodeId) {
+      let bestMatch = null;
+      let bestDist = 24;
+      const anchors = ['top', 'right', 'bottom', 'left'];
+
+      for (const node of nodes) {
+        if (node.id === excludeNodeId) continue;
+        for (const anchor of anchors) {
+          const pt = getAnchorCoordinates(node.id, anchor);
+          const dist = Math.hypot(canvasX - pt.x, canvasY - pt.y);
+          if (dist <= bestDist) {
+            bestDist = dist;
+            bestMatch = { nodeId: node.id, anchor, coords: pt };
+          }
+        }
+      }
+      return bestMatch;
+    }
+
+    function handleCanvasMouseMove(e) {
+      if (!isDrawingConnection) return;
+
+      const pt = clientToCanvasCoords(e.clientX, e.clientY);
+      const canvasX = pt.x;
+      const canvasY = pt.y;
+
+      const snapped = findNearestTargetPort(canvasX, canvasY, connectionStart.nodeId);
+      hoveredTargetPort = snapped ? { nodeId: snapped.nodeId, anchor: snapped.anchor } : null;
+
+      const endX = snapped ? snapped.coords.x : canvasX;
+      const endY = snapped ? snapped.coords.y : canvasY;
+
+      const dragLine = document.getElementById('drag-line');
+      dragLine.setAttribute('x2', endX);
+      dragLine.setAttribute('y2', endY);
+    }
+
+    function handleGlobalMouseUp(e) {
+      if (!isDrawingConnection) return;
+
+      const dragLine = document.getElementById('drag-line');
+      dragLine.classList.add('hidden');
+      isDrawingConnection = false;
+
+      const pt = clientToCanvasCoords(e.clientX, e.clientY);
+      const canvasX = pt.x;
+      const canvasY = pt.y;
+
+      let target = hoveredTargetPort;
+      if (!target) {
+        const snapped = findNearestTargetPort(canvasX, canvasY, connectionStart.nodeId);
+        if (snapped) {
+          target = { nodeId: snapped.nodeId, anchor: snapped.anchor };
+        }
+      }
+
+      if (!target && e.target) {
+        const nodeEl = e.target.closest('.diagram-node');
+        if (nodeEl && nodeEl.id !== connectionStart.nodeId) {
+          let bestAnchor = 'left';
+          let minD = Infinity;
+          for (const a of ['top', 'right', 'bottom', 'left']) {
+            const anchorPt = getAnchorCoordinates(nodeEl.id, a);
+            const d = Math.hypot(canvasX - anchorPt.x, canvasY - anchorPt.y);
+            if (d < minD) {
+              minD = d;
+              bestAnchor = a;
+            }
+          }
+          target = { nodeId: nodeEl.id, anchor: bestAnchor };
+        }
+      }
+
+      if (target && target.nodeId !== connectionStart.nodeId) {
+        const exists = connections.some(c =>
+          (c.fromNodeId === connectionStart.nodeId && c.toNodeId === target.nodeId) ||
+          (c.fromNodeId === target.nodeId && c.toNodeId === connectionStart.nodeId)
+        );
+
+        if (!exists) {
+          connections.push({
+            id: 'conn-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            fromNodeId: connectionStart.nodeId,
+            fromAnchor: connectionStart.anchor,
+            toNodeId: target.nodeId,
+            toAnchor: target.anchor,
+            label: 'SAML 2.0'
+          });
+          renderConnections();
+          renderActiveConnectionsList();
+          syncDiagramHash();
+          showToast('Connection added');
+        }
+      }
+
+      connectionStart = { nodeId: null, anchor: null };
+      hoveredTargetPort = null;
+    }
+
+    function computeBezierGeometry(p1, a1, p2, a2) {
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const offset = Math.max(48, Math.min(140, dist * 0.42));
+      const n1 = getAnchorNormal(a1);
+      const n2 = getAnchorNormal(a2);
+
+      const c1 = { x: p1.x + n1.dx * offset, y: p1.y + n1.dy * offset };
+      const c2 = { x: p2.x + n2.dx * offset, y: p2.y + n2.dy * offset };
+
+      const midX = 0.125 * p1.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * p2.x;
+      const midY = 0.125 * p1.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * p2.y;
+
+      return {
+        pathD: `M ${p1.x} ${p1.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p2.x} ${p2.y}`,
+        midX,
+        midY
+      };
+    }
+
+    function renderConnections() {
+      const group = document.getElementById('connections-group');
+      if (!group) return;
+      group.innerHTML = '';
+
+      connections.forEach(conn => {
+        const p1 = getAnchorCoordinates(conn.fromNodeId, conn.fromAnchor);
+        const p2 = getAnchorCoordinates(conn.toNodeId, conn.toAnchor);
+        const { pathD, midX, midY } = computeBezierGeometry(p1, conn.fromAnchor, p2, conn.toAnchor);
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathD);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', '#0284c7');
+        path.setAttribute('stroke-width', '2.5');
+        path.setAttribute('marker-end', 'url(#arrowhead)');
+        path.setAttribute('class', 'connection-line');
+        path.style.pointerEvents = 'stroke';
+        path.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openConnModal(conn.id);
+        });
+        group.appendChild(path);
+
+        if (conn.label) {
+          const labelGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          labelGroup.style.pointerEvents = 'all';
+          labelGroup.style.cursor = 'pointer';
+          labelGroup.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openConnModal(conn.id);
+          });
+
+          const textLen = Math.max(58, conn.label.length * 7 + 22);
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', midX - textLen / 2);
+          rect.setAttribute('y', midY - 12);
+          rect.setAttribute('width', textLen);
+          rect.setAttribute('height', 24);
+          rect.setAttribute('rx', '12');
+          rect.setAttribute('fill', '#ffffff');
+          rect.setAttribute('stroke', '#0284c7');
+          rect.setAttribute('stroke-width', '1.5');
+
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', midX);
+          text.setAttribute('y', midY + 4);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('font-size', '11');
+          text.setAttribute('font-weight', '700');
+          text.setAttribute('font-family', 'Inter, sans-serif');
+          text.setAttribute('fill', '#0369a1');
+          text.textContent = conn.label;
+
+          labelGroup.appendChild(rect);
+          labelGroup.appendChild(text);
+          group.appendChild(labelGroup);
+        }
+      });
+    }
+
+    function renderActiveConnectionsList() {
+      const list = document.getElementById('active-connections-list');
+      const badge = document.getElementById('conn-count-badge');
+      if (badge) badge.textContent = connections.length;
+      if (!list) return;
+
+      if (connections.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-8 px-3 text-slate-400">
+            <i class="fa-solid fa-link-slash text-lg mb-2 opacity-60"></i>
+            <p class="text-xs font-medium text-slate-500">No active links</p>
+            <p class="text-[11px] mt-1 leading-relaxed">Drag from any blue port on a component card to connect it to another.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = connections.map(conn => {
+        const fromNode = nodes.find(n => n.id === conn.fromNodeId);
+        const toNode = nodes.find(n => n.id === conn.toNodeId);
+        const fromTitle = fromNode ? escapeHtml(fromNode.title) : 'Unknown';
+        const toTitle = toNode ? escapeHtml(toNode.title) : 'Unknown';
+        const label = escapeHtml(conn.label || 'Link');
+
+        return `
+          <div class="p-2.5 bg-slate-50 hover:bg-sky-50/50 border border-slate-200 rounded-xl transition group">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">${label}</span>
+              <div class="flex items-center space-x-1">
+                <button type="button" onclick="openConnModal('${conn.id}')" class="p-1 text-slate-400 hover:text-sky-600 rounded text-xs" title="Edit Link">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button type="button" onclick="deleteConnection('${conn.id}')" class="p-1 text-slate-400 hover:text-rose-600 rounded text-xs" title="Delete Link">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-700 font-medium flex items-center gap-1.5 truncate">
+              <span class="truncate">${fromTitle}</span>
+              <i class="fa-solid fa-arrow-right text-[9px] text-sky-600 shrink-0"></i>
+              <span class="truncate">${toTitle}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function deleteConnection(connId) {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const savedScrollLeft = wrapper ? wrapper.scrollLeft : 0;
+      const savedScrollTop = wrapper ? wrapper.scrollTop : 0;
+
+      connections = connections.filter(c => c.id !== connId);
+      renderConnections();
+      renderActiveConnectionsList();
+      if (wrapper) {
+        wrapper.scrollLeft = savedScrollLeft;
+        wrapper.scrollTop = savedScrollTop;
+      }
+      syncDiagramHash();
+      showToast('Connection removed');
+    }
+
+    // ==========================================
+    // MODALS: NODE & CONNECTION CONFIGURATION
+    // ==========================================
+    function openNodeModal(nodeId) {
+      const node = nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      activeNodeId = nodeId;
+
+      document.getElementById('node-title-input').value = node.title;
+      document.getElementById('node-sub-input').value = node.subtitle;
+      document.getElementById('node-notes-input').value = node.notes || '';
+
+      const badge = document.getElementById('node-modal-pricing-badge');
+      if (node.scope === 'per-unit') {
+        badge.textContent = 'Priced Per Instance';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-200';
+      } else if (node.scope === 'org-wide') {
+        badge.textContent = 'Priced Per Organization';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-[#8BC646]/20 text-[#2d4d0e] border border-[#8BC646]/50';
+      } else {
+        badge.textContent = 'Customer';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200';
+      }
+
+      const protoSection = document.getElementById('bridge-protocols-section');
+      if (node.type === 'cirrus-bridge' && node.protocols) {
+        protoSection.classList.remove('hidden');
+        document.getElementById('proto-saml').checked = !!node.protocols.saml;
+        document.getElementById('proto-cas').checked = !!node.protocols.cas;
+        document.getElementById('proto-incommon').checked = !!node.protocols.incommon;
+      } else {
+        protoSection.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('node-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeNodeModal() {
+      activeNodeId = null;
+      const modal = document.getElementById('node-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveNodeDetails() {
+      const node = nodes.find(n => n.id === activeNodeId);
+      if (!node) return;
+
+      const titleVal = document.getElementById('node-title-input').value.trim();
+      const subVal = document.getElementById('node-sub-input').value.trim();
+      if (titleVal) node.title = titleVal;
+      node.subtitle = subVal;
+      node.notes = document.getElementById('node-notes-input').value;
+
+      if (node.type === 'cirrus-bridge' && node.protocols) {
+        node.protocols.saml = document.getElementById('proto-saml').checked;
+        node.protocols.cas = document.getElementById('proto-cas').checked;
+        node.protocols.incommon = document.getElementById('proto-incommon').checked;
+      }
+
+      renderNode(node);
+      renderActiveConnectionsList();
+      renderDealScope();
+      syncDiagramHash();
+      closeNodeModal();
+      showToast('Component updated');
+    }
+
+    function openConnModal(connId) {
+      const conn = connections.find(c => c.id === connId);
+      if (!conn) return;
+      activeConnId = connId;
+
+      const labelInput = document.getElementById('conn-label-input');
+      const presetSelect = document.getElementById('conn-preset-select');
+      labelInput.value = conn.label || '';
+
+      const options = Array.from(presetSelect.options).map(o => o.value);
+      presetSelect.value = options.includes(conn.label) ? conn.label : 'custom';
+
+      const modal = document.getElementById('conn-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConnModal() {
+      activeConnId = null;
+      const modal = document.getElementById('conn-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setPresetProtocol(val) {
+      if (val !== 'custom') {
+        document.getElementById('conn-label-input').value = val;
+      }
+    }
+
+    function saveConnDetails() {
+      const conn = connections.find(c => c.id === activeConnId);
+      if (!conn) return;
+
+      conn.label = document.getElementById('conn-label-input').value.trim();
+      renderConnections();
+      renderActiveConnectionsList();
+      syncDiagramHash();
+      closeConnModal();
+      showToast('Connection updated');
+    }
+
+    function deleteConnFromModal() {
+      if (!activeConnId) return;
+      const id = activeConnId;
+      closeConnModal();
+      deleteConnection(id);
+    }
+
+    // ==========================================
+    // PALETTE FILTER & ZOOM CONTROLS
+    // ==========================================
+    function filterPalette() {
+      const query = (document.getElementById('palette-search').value || '').toLowerCase().trim();
+      document.querySelectorAll('.palette-item').forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = !query || text.includes(query) ? '' : 'none';
+      });
+    }
+
+    function applyZoom() {
+      const canvas = document.getElementById('diagram-canvas');
+      const zoomText = document.getElementById('zoom-text');
+      if (canvas) canvas.style.transform = `scale(${zoomLevel})`;
+      if (zoomText) zoomText.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function zoomIn() {
+      zoomLevel = Math.min(1.75, +(zoomLevel + 0.1).toFixed(2));
+      applyZoom();
+    }
+
+    function zoomOut() {
+      zoomLevel = Math.max(0.5, +(zoomLevel - 0.1).toFixed(2));
+      applyZoom();
+    }
+
+    function resetZoom() {
+      zoomLevel = 1;
+      applyZoom();
+    }
+
+    // ==========================================
+    // PNG IMAGE EXPORT & UTILITIES
+    // ==========================================
+    async function exportPNG() {
+      if (nodes.length === 0) {
+        showToast('Add components to the canvas before exporting', 'error');
+        return;
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      nodes.forEach(node => {
+        const el = document.getElementById(node.id);
+        const w = el ? el.offsetWidth : 256;
+        const h = el ? el.offsetHeight : 104;
+        minX = Math.min(minX, node.x);
+        minY = Math.min(minY, node.y);
+        maxX = Math.max(maxX, node.x + w);
+        maxY = Math.max(maxY, node.y + h);
+      });
+
+      connections.forEach(conn => {
+        const p1 = getAnchorCoordinates(conn.fromNodeId, conn.fromAnchor);
+        const p2 = getAnchorCoordinates(conn.toNodeId, conn.toAnchor);
+        const { midX, midY } = computeBezierGeometry(p1, conn.fromAnchor, p2, conn.toAnchor);
+        minX = Math.min(minX, p1.x, p2.x, midX - 50);
+        minY = Math.min(minY, p1.y, p2.y, midY - 20);
+        maxX = Math.max(maxX, p1.x, p2.x, midX + 50);
+        maxY = Math.max(maxY, p1.y, p2.y, midY + 20);
+      });
+
+      const padding = 56;
+      const cropX = Math.max(0, Math.floor(minX - padding));
+      const cropY = Math.max(0, Math.floor(minY - padding));
+      const cropW = Math.max(480, Math.ceil(maxX - minX + padding * 2));
+      const cropH = Math.max(300, Math.ceil(maxY - minY + padding * 2));
+
+      const canvasEl = document.getElementById('diagram-canvas');
+      try {
+        const rendered = await html2canvas(canvasEl, {
+          backgroundColor: '#ffffff',
+          scale: 2,
+          x: cropX,
+          y: cropY,
+          width: cropW,
+          height: cropH,
+          scrollX: 0,
+          scrollY: 0,
+          useCORS: true,
+          onclone: (clonedDoc) => {
+            const clonedCanvas = clonedDoc.getElementById('diagram-canvas');
+            if (clonedCanvas) {
+              clonedCanvas.style.transform = 'none';
+              clonedCanvas.classList.add('exporting-png');
+            }
+            clonedDoc.querySelectorAll('.node-badge').forEach(badge => {
+              badge.style.paddingTop = '2px';
+              badge.style.paddingBottom = '6px';
+            });
+          }
+        });
+
+        const link = document.createElement('a');
+        link.download = 'cirrus-identity-architecture.png';
+        link.href = rendered.toDataURL('image/png');
+        link.click();
+        showToast('Diagram image exported');
+      } catch (err) {
+        console.error('Export PNG failed:', err);
+        showToast('Unable to export diagram image', 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const isErr = type === 'error';
+      toast.className = `px-4 py-2.5 rounded-xl shadow-lg border text-xs font-semibold flex items-center gap-2 transition-all duration-200 ${
+        isErr
+          ? 'bg-rose-50 text-rose-800 border-rose-200'
+          : 'bg-slate-900 text-white border-slate-700'
+      }`;
+      toast.innerHTML = `
+        <i class="fa-solid ${isErr ? 'fa-circle-exclamation text-rose-600' : 'fa-circle-check text-[#8BC646]'}"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2600);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cirrus Identity Sales Launcher</title>
+
+  <!-- Inter Font for clean technical-docs aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cirrus: {
+              primary: '#106EBC',
+              secondary: '#579FD1',
+              dark: '#08385F',
+              surface: '#F1F4F8',
+              ink: '#404040',
+              accent: '#8BC646'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F4F8;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="bg-cirrus-surface text-cirrus-ink font-sans antialiased h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- Top Technical Docs Header Bar -->
+  <header class="h-16 bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 z-10">
+      <div class="flex items-center space-x-3.5">
+        <div class="flex items-center gap-3.5">
+          <svg viewBox="0 0 100 100" width="36" height="36" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-9 h-9 shrink-0 block">
+            <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+          </svg>
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold text-xl tracking-tight text-slate-900">Cirrus Identity</span>
+            <span class="text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-lg">
+              Sales Deck Launcher
+            </span>
+          </div>
+        </div>
+      </div>
+
+    <!-- Google Slides URL Loader Controls -->
+    <form id="deckForm" class="flex items-center gap-2 flex-1 max-w-2xl mx-4">
+      <div class="relative flex-1">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+          </svg>
+        </span>
+        <input
+          id="slidesUrlInput"
+          type="text"
+          placeholder="Paste Google Slides URL (https://docs.google.com/presentation/d/...)"
+          class="w-full pl-9 pr-3 py-1.5 text-xs md:text-sm bg-cirrus-surface border border-slate-200 rounded-md focus:outline-none focus:border-cirrus-primary focus:bg-white transition-colors text-slate-700"
+        />
+      </div>
+      <button
+        type="submit"
+        class="px-3.5 py-1.5 bg-cirrus-primary hover:bg-cirrus-dark text-white text-xs md:text-sm font-medium rounded-md transition-colors shrink-0 shadow-sm cursor-pointer">
+        Load Deck
+      </button>
+    </form>
+
+    <!-- Sidebar Collapse Toggle -->
+    <button
+      id="toggleSidebarBtn"
+      title="Toggle Tool Sidebar"
+      class="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-cirrus-primary bg-cirrus-surface hover:bg-slate-200/70 border border-slate-200 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+      </svg>
+      <span class="hidden sm:inline">Tools</span>
+    </button>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- COMPACT LEFT SIDEBAR (~Half previous width: 176px / w-44) -->
+    <aside id="toolSidebar" class="w-44 bg-white border-r border-slate-200 flex flex-col shrink-0 transition-all duration-200 overflow-hidden">
+
+      <!-- Minimal Sidebar Header -->
+      <div class="px-3 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tools</span>
+        <span class="text-[10px] font-mono text-cirrus-primary bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100" title="Opens in new browser tab">
+          New Tab ↗
+        </span>
+      </div>
+
+      <!-- Single-Column Large Icon Stack -->
+      <div id="toolGrid" class="p-3 flex flex-col gap-3 overflow-y-auto flex-1">
+        <!-- Populated dynamically from TOOLS_CONFIG below -->
+      </div>
+
+      <!-- Compact Footer Hint -->
+      <div class="px-3 py-2.5 bg-cirrus-surface border-t border-slate-200 text-[10px] text-slate-500 leading-snug flex items-start gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-cirrus-accent mt-1 shrink-0"></span>
+        <span>Share full browser window so tool tabs show live.</span>
+      </div>
+    </aside>
+
+    <!-- RIGHT STAGE: Expanded Google Slides Deck Area -->
+    <main class="flex-1 bg-slate-100 flex flex-col relative overflow-hidden">
+      <div id="deckContainer" class="flex-1 w-full h-full relative">
+        <iframe
+          id="slidesIframe"
+          src=""
+          class="w-full h-full border-0 hidden"
+          allowfullscreen="true"
+          mozallowfullscreen="true"
+          webkitallowfullscreen="true">
+        </iframe>
+
+        <!-- Clean Technical Docs Empty / Ready State -->
+        <div id="emptyState" class="w-full h-full flex items-center justify-center p-8">
+          <div class="max-w-lg w-full bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center">
+            <div class="w-14 h-14 rounded-xl bg-blue-50 border border-blue-100 text-cirrus-primary flex items-center justify-center mx-auto mb-5">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 13v-1m4 1v-3m4 3V8M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+              </svg>
+            </div>
+            <h1 class="text-lg font-bold text-cirrus-dark">Ready for Customer Presentation</h1>
+            <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+              Paste any <strong>Google Slides</strong> link into the bar above to embed your presentation deck here. Standard share links and <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-cirrus-primary">/embed</code> links are both automatically formatted.
+            </p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Maintainable Tool & Deck Configuration -->
+  <script>
+    /**
+     * EDIT THIS ARRAY TO CUSTOMIZE YOUR CORE AE / SE TOOLS
+     */
+    const TOOLS_CONFIG = [
+      {
+        id: 'arch-builder',
+        title: 'Architecture Designer',
+        url: 'https://docs.cirrusidentity.com', // Replace with your hosted Architecture Builder URL
+        icon: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM9 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4zM7 10v2a2 2 0 002 2h6a2 2 0 002-2v-2M12 14v1" />
+              </svg>`
+      },
+      {
+        id: 'guest-migration',
+        title: 'Guest Migration Planner',
+        url: 'https://docs.cirrusidentity.com', // Replace with your hosted Migration Planner URL
+        icon: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>`
+      },
+      {
+        id: 'toolbox-home',
+        title: 'Identity Toolbox',
+        url: 'https://docs.cirrusidentity.com', // Replace with your Toolbox landing page URL
+        icon: `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>`
+      }
+    ];
+
+    const DEFAULT_DECK_URL = '';
+
+    // Render Compact Single-Column Tool Tiles
+    const toolGrid = document.getElementById('toolGrid');
+    TOOLS_CONFIG.forEach(tool => {
+      const card = document.createElement('a');
+      card.href = tool.url;
+      card.target = '_blank';
+      card.rel = 'noopener noreferrer';
+      card.title = `Open ${tool.title} in a new tab`;
+      card.className = [
+        'group relative flex flex-col items-center text-center p-3.5 rounded-xl',
+        'bg-cirrus-surface/60 hover:bg-blue-50/90 border border-slate-200 hover:border-cirrus-primary',
+        'transition-all duration-150 shadow-2xs hover:shadow-sm cursor-pointer'
+      ].join(' ');
+
+      card.innerHTML = `
+        <span class="absolute top-2 right-2 text-slate-400 group-hover:text-cirrus-primary transition-colors">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </span>
+        <div class="w-14 h-14 rounded-xl bg-white border border-slate-200 group-hover:border-cirrus-primary/40 text-cirrus-primary group-hover:bg-cirrus-primary group-hover:text-white flex items-center justify-center mb-2 transition-colors shadow-2xs">
+          ${tool.icon}
+        </div>
+        <div class="font-semibold text-xs text-cirrus-dark group-hover:text-cirrus-primary leading-tight">
+          ${tool.title}
+        </div>
+      `;
+      toolGrid.appendChild(card);
+    });
+
+    function formatGoogleSlidesEmbedUrl(rawUrl) {
+      if (!rawUrl) return '';
+      let url = rawUrl.trim();
+      const match = url.match(/docs\.google\.com\/presentation\/d\/([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        if (url.includes('/presentation/d/e/')) {
+          return url.replace(/\/pub\b/, '/embed');
+        }
+        return `https://docs.google.com/presentation/d/${match[1]}/embed?start=false&loop=false&delayms=3000`;
+      }
+      return url;
+    }
+
+    const slidesIframe = document.getElementById('slidesIframe');
+    const emptyState = document.getElementById('emptyState');
+    const slidesUrlInput = document.getElementById('slidesUrlInput');
+    const deckForm = document.getElementById('deckForm');
+
+    function loadDeck(rawUrl) {
+      const embedUrl = formatGoogleSlidesEmbedUrl(rawUrl);
+      if (!embedUrl) return;
+      slidesIframe.removeAttribute('srcdoc');
+      slidesUrlInput.value = rawUrl;
+      slidesIframe.src = embedUrl;
+      slidesIframe.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+    }
+
+    deckForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadDeck(slidesUrlInput.value);
+    });
+
+    const toolSidebar = document.getElementById('toolSidebar');
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+      toolSidebar.classList.toggle('hidden');
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const initialDeck = params.get('deck') || DEFAULT_DECK_URL;
+    if (initialDeck) {
+      loadDeck(initialDeck);
+    }
+  </script>
+</body>
+</html>
