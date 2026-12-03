@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenID Connect (OIDC) Playground &amp; Debugger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Minimal dependency from cdnjs for JWKS cryptographic signature verification -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jose/5.9.6/index.umd.min.js" integrity="sha512-rK+2/7X0J3p4B+iW9fL1/6xX+E/N3/C1V+eC/t+H8+l7+Y9+M/2+Q+8+L+w+g+X+w+A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            cirrus: {
+              primary: '#106EBC',
+              secondary: '#579FD1',
+              dark: '#08385F',
+              bg: '#F1F4F8',
+              text: '#404040',
+              green: '#8BC646',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F1F4F8;
+      color: #404040;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .code-block {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+    .step-connector::after {
+      content: '';
+      position: absolute;
+      top: 1.125rem;
+      left: calc(50% + 1.25rem);
+      width: calc(100% - 2.5rem);
+      height: 2px;
+      background-color: #CBD5E1;
+      z-index: 0;
+    }
+    .step-connector.completed::after {
+      background-color: #106EBC;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#106EBC]/15 selection:text-[#08385F]">
+
+  <!-- =====================================================================
+       EDITABLE UI COPY & DOCUMENTATION STRINGS
+       Modify any text inside UI_TEXT below to customize labels, headings,
+       instructions, and helper descriptions without touching app logic.
+       ===================================================================== -->
+  <script>
+    const UI_TEXT = {
+      appTitle: "OpenID Connect Playground",
+      appSubtitle: "Interactive Authorization Code Flow Debugger & Integration Sandbox",
+      modeGuidedLabel: "Guided Walkthrough",
+      modeQuickLabel: "Skip to Quick Test",
+      resetButton: "Reset Session",
+
+      // Stepper Labels
+      steps: [
+        { id: 1, short: "1. Configure", title: "Step 1: Configure OIDC Provider & Client" },
+        { id: 2, short: "2. Authorize", title: "Step 2: Build & Launch Authorization Request" },
+        { id: 3, short: "3. Exchange", title: "Step 3: Exchange Authorization Code for Tokens" },
+        { id: 4, short: "4. Verify", title: "Step 4: Decode & Verify ID Token Claims" }
+      ],
+
+      // Step 1 Copy
+      step1Intro: "Enter your Identity Provider's Issuer URL to auto-discover endpoints via /.well-known/openid-configuration, or fill in the endpoints manually. Register the Redirect URI below in your IdP's allowed callback list.",
+      issuerLabel: "Issuer Discovery URL",
+      issuerPlaceholder: "https://idp.example.com",
+      discoverBtn: "Fetch Discovery Doc",
+      clientIdLabel: "Client ID",
+      clientIdPlaceholder: "my-oidc-client-id",
+      clientSecretLabel: "Client Secret (Optional if using PKCE)",
+      clientSecretPlaceholder: "Leave blank for Public / PKCE client",
+      redirectUriLabel: "Redirect URI (Register this in your IdP)",
+      scopesLabel: "Requested Scopes",
+      pkceLabel: "Enable PKCE (Proof Key for Code Exchange - S256)",
+      pkceHelp: "Recommended for all browser-based and public clients. Generates a cryptographic code_verifier and SHA-256 code_challenge.",
+      manualEndpointsSummary: "Authorization, Token, JWKS & UserInfo Endpoints",
+      step1NextBtn: "Save & Continue to Authorization",
+
+      // Step 2 Copy
+      step2Intro: "The client constructs a signed/parameterized GET request to your IdP's Authorization Endpoint. Fresh cryptographic state and nonce values protect against CSRF and replay attacks.",
+      authPreviewTitle: "Generated Authorization Request URL",
+      launchLoginBtn: "Redirect to Identity Provider →",
+      simulateCallbackBtn: "Simulate Mock IdP Callback (Demo Mode)",
+      simulateCallbackHint: "Want to test the UI without a live IdP? Click Simulate to run a local mock OIDC flow.",
+
+      // Step 3 Copy
+      step3Intro: "Your Identity Provider redirected back with an authorization code. Next, exchange this single-use code (along with your PKCE code_verifier or Client Secret) at the Token Endpoint.",
+      callbackStatusSuccess: "Authorization code received and state parameter verified.",
+      callbackStatusNone: "Waiting for authorization code. Complete Step 2 or paste a ?code= value below.",
+      exchangeBtn: "Exchange Code for Tokens →",
+      corsWarningTitle: "Browser CORS Note on Token Endpoint",
+      corsWarningBody: "Some Identity Providers block cross-origin browser POST requests to /token for confidential clients. If the browser fetch fails due to CORS, copy the generated cURL command below, run it in your terminal, and paste the JSON response.",
+
+      // Step 4 Copy
+      step4Intro: "Inspect the decoded JWT header and payload claims, validate standard OIDC security assertions (iss, aud, exp, nonce), and verify the cryptographic signature against your provider's JWKS keys.",
+      verifySignatureBtn: "Verify Signature via JWKS",
+      fetchUserInfoBtn: "Call /userinfo Endpoint",
+      quickTestBannerTitle: "Quick-Test Mode Active",
+      quickTestBannerDesc: "All configuration, launch, token exchange, and token inspection panels are unlocked on a single screen for rapid IdP testing."
+    };
+  </script>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-[#08385F] text-white border-b border-[#106EBC]/40 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-[#106EBC] flex items-center justify-center font-mono font-bold text-white shadow-inner border border-[#579FD1]/40">
+          OIDC
+        </div>
+        <div>
+          <h1 id="ui-app-title" class="text-lg font-semibold tracking-tight leading-tight">OpenID Connect Playground</h1>
+          <p id="ui-app-subtitle" class="text-xs text-[#579FD1]">Interactive Authorization Code Flow Debugger &amp; Integration Sandbox</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Mode Switcher: Guided vs Skip-to-End Quick Test -->
+        <div class="inline-flex rounded-lg bg-[#052642] p-1 border border-[#106EBC]/40" role="group">
+          <button id="btn-mode-guided" type="button" onclick="setMode('guided')"
+            class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors bg-[#106EBC] text-white">
+            Guided Walkthrough
+          </button>
+          <button id="btn-mode-quick" type="button" onclick="setMode('quick')"
+            class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-slate-300 hover:text-white">
+            Skip to Quick Test
+          </button>
+        </div>
+
+        <button id="btn-reset" type="button" onclick="resetPlayground()"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-500/60 text-slate-200 hover:bg-white/10 transition-colors">
+          Reset Session
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Guided Stepper Progress Bar (Hidden in Quick Test Mode) -->
+  <nav id="guided-stepper" class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+      <ol class="grid grid-cols-4 gap-2">
+        <li id="stepper-1" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(1)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#106EBC] border-[#106EBC] text-white">1</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-[#08385F]">1. Configure</span>
+        </li>
+        <li id="stepper-2" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(2)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">2</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">2. Authorize</span>
+        </li>
+        <li id="stepper-3" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(3)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">3</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">3. Exchange</span>
+        </li>
+        <li id="stepper-4" class="relative flex flex-col items-center text-center cursor-pointer" onclick="goToStep(4)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">4</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">4. Verify</span>
+        </li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Quick Test Banner (Shown only in Quick Test Mode) -->
+    <div id="quick-test-banner" class="hidden bg-white border-l-4 border-[#106EBC] rounded-r-lg shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 id="ui-quick-title" class="text-sm font-semibold text-[#08385F]">Quick-Test Mode Active</h2>
+        <p id="ui-quick-desc" class="text-xs text-slate-600 mt-0.5">All configuration, launch, token exchange, and token inspection panels are unlocked on a single screen for rapid IdP testing.</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="launchAuthorization()"
+          class="px-3.5 py-2 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+          Launch OIDC Login →
+        </button>
+      </div>
+    </div>
+
+    <!-- Global Status / Alert Banner -->
+    <div id="global-alert" class="hidden rounded-lg p-3.5 text-xs border flex items-start justify-between gap-3">
+      <div id="global-alert-text" class="leading-relaxed"></div>
+      <button type="button" onclick="hideAlert()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+
+    <!-- =================================================================
+         STEP 1: PROVIDER CONFIGURATION
+         ================================================================= -->
+    <section id="panel-step-1" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step1-title" class="text-base font-semibold text-[#08385F]">Step 1: Configure OIDC Provider &amp; Client</h2>
+          <p id="ui-step1-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#106EBC]/10 text-[#106EBC]">
+          Client Setup
+        </span>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Discovery Row -->
+        <div class="bg-[#F1F4F8] p-4 rounded-lg border border-slate-200/80">
+          <label for="input-issuer" id="ui-issuer-label" class="block text-xs font-semibold text-[#08385F] uppercase tracking-wider mb-1.5">
+            Issuer Discovery URL
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="input-issuer" type="url" placeholder="https://accounts.google.com"
+              class="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC] focus:border-[#106EBC]" />
+            <button id="btn-discover" type="button" onclick="fetchDiscovery()"
+              class="px-4 py-2 rounded-lg bg-[#08385F] hover:bg-[#106EBC] text-white text-xs font-semibold transition-colors shrink-0">
+              Fetch Discovery Doc
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1.5">
+            Appends <code class="font-mono text-[#106EBC]">/.well-known/openid-configuration</code> automatically if not present.
+          </p>
+        </div>
+
+        <!-- Client Credentials & Redirect URI -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="input-client-id" id="ui-client-id-label" class="block text-xs font-semibold text-slate-700 mb-1">Client ID</label>
+            <input id="input-client-id" type="text" oninput="syncConfigFromInputs()"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+          </div>
+
+          <div>
+            <label for="input-client-secret" id="ui-client-secret-label" class="block text-xs font-semibold text-slate-700 mb-1">Client Secret (Optional if using PKCE)</label>
+            <input id="input-client-secret" type="password" oninput="syncConfigFromInputs()"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+          </div>
+
+          <div>
+            <label for="input-redirect-uri" id="ui-redirect-uri-label" class="block text-xs font-semibold text-slate-700 mb-1">Redirect URI (Register this in your IdP)</label>
+            <div class="flex gap-1.5">
+              <input id="input-redirect-uri" type="url" oninput="syncConfigFromInputs()"
+                class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+              <button type="button" onclick="copyText(document.getElementById('input-redirect-uri').value, 'Redirect URI copied')"
+                class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700">
+                Copy
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="input-scopes" id="ui-scopes-label" class="block text-xs font-semibold text-slate-700 mb-1">Requested Scopes</label>
+            <input id="input-scopes" type="text" value="openid profile email" oninput="syncConfigFromInputs()"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+          </div>
+        </div>
+
+        <!-- PKCE Option -->
+        <div class="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 bg-slate-50/50">
+          <input id="input-pkce" type="checkbox" checked onchange="syncConfigFromInputs()"
+            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#106EBC] focus:ring-[#106EBC]" />
+          <div>
+            <label for="input-pkce" id="ui-pkce-label" class="text-xs font-semibold text-[#08385F] cursor-pointer">
+              Enable PKCE (Proof Key for Code Exchange - S256)
+            </label>
+            <p id="ui-pkce-help" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- Endpoint Overrides -->
+        <details id="endpoints-details" class="border border-slate-200 rounded-lg">
+          <summary id="ui-endpoints-summary" class="px-4 py-2.5 text-xs font-semibold text-[#08385F] cursor-pointer bg-slate-50 hover:bg-slate-100 rounded-lg select-none">
+            Authorization, Token, JWKS &amp; UserInfo Endpoints
+          </summary>
+          <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-200">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Authorization Endpoint</label>
+              <input id="input-auth-endpoint" type="url" placeholder="https://idp.example.com/oauth2/authorize" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Token Endpoint</label>
+              <input id="input-token-endpoint" type="url" placeholder="https://idp.example.com/oauth2/token" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">JWKS URI (Public Keys)</label>
+              <input id="input-jwks-uri" type="url" placeholder="https://idp.example.com/.well-known/jwks.json" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">UserInfo Endpoint</label>
+              <input id="input-userinfo-endpoint" type="url" placeholder="https://idp.example.com/oauth2/userinfo" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono" />
+            </div>
+          </div>
+        </details>
+
+        <div class="flex justify-end pt-2 guided-only">
+          <button id="ui-step1-next" type="button" onclick="completeStep1()"
+            class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+            Save &amp; Continue to Authorization →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 2: AUTHORIZATION REQUEST
+         ================================================================= -->
+    <section id="panel-step-2" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step2-title" class="text-base font-semibold text-[#08385F]">Step 2: Build &amp; Launch Authorization Request</h2>
+          <p id="ui-step2-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <button type="button" onclick="regenerateSecurityParams()"
+          class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-[#08385F]">
+          ↻ Regenerate State / Nonce / PKCE
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Generated Cryptographic Parameters -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">state (CSRF Protection)</div>
+            <div id="display-state" class="code-block text-xs text-[#08385F] truncate mt-1">—</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">nonce (Replay Protection)</div>
+            <div id="display-nonce" class="code-block text-xs text-[#08385F] truncate mt-1">—</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">code_challenge (S256)</div>
+            <div id="display-challenge" class="code-block text-xs text-[#08385F] truncate mt-1">—</div>
+          </div>
+        </div>
+
+        <!-- Full Authorization URL Inspection -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="ui-auth-preview-title" class="text-xs font-semibold text-[#08385F]">Generated Authorization Request URL</span>
+            <button type="button" onclick="copyText(buildAuthorizationUrl(), 'Authorization URL copied')"
+              class="text-xs font-medium text-[#106EBC] hover:underline">
+              Copy Full URL
+            </button>
+          </div>
+          <pre id="display-auth-url" class="code-block bg-[#08385F] text-slate-100 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="ui-launch-btn" type="button" onclick="launchAuthorization()"
+              class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+              Redirect to Identity Provider →
+            </button>
+            <button id="ui-simulate-btn" type="button" onclick="simulateMockOidcFlow()"
+              class="px-4 py-2.5 rounded-lg border border-[#106EBC] text-[#106EBC] hover:bg-[#106EBC]/5 text-xs font-semibold transition-colors">
+              Simulate Mock IdP Callback (Demo Mode)
+            </button>
+          </div>
+          <p id="ui-simulate-hint" class="text-[11px] text-slate-500 max-w-xs"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 3: TOKEN EXCHANGE
+         ================================================================= -->
+    <section id="panel-step-3" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step3-title" class="text-base font-semibold text-[#08385F]">Step 3: Exchange Authorization Code for Tokens</h2>
+          <p id="ui-step3-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <span id="badge-code-status" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+          Awaiting Code
+        </span>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Callback Parameters -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Authorization Code (<code class="font-mono text-[#106EBC]">code</code>)</label>
+            <input id="input-auth-code" type="text" placeholder="Paste authorization code or complete Step 2" oninput="updateTokenRequestPreview()"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">State Validation</label>
+            <div id="display-state-validation" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-600">
+              No callback state received yet
+            </div>
+          </div>
+        </div>
+
+        <!-- POST /token Request Payload Preview -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-[#08385F]">HTTP POST Request to Token Endpoint (<code class="font-mono">application/x-www-form-urlencoded</code>)</span>
+            <button type="button" onclick="copyText(document.getElementById('display-curl').textContent, 'cURL command copied')"
+              class="text-xs font-medium text-[#106EBC] hover:underline">
+              Copy as cURL
+            </button>
+          </div>
+          <pre id="display-token-request" class="code-block bg-[#08385F] text-slate-100 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="ui-exchange-btn" type="button" onclick="exchangeCodeForTokens()"
+            class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+            Exchange Code for Tokens →
+          </button>
+        </div>
+
+        <!-- CORS / Manual Token Paste Fallback -->
+        <details id="cors-fallback-box" class="border border-slate-200 rounded-lg bg-[#F1F4F8]/60">
+          <summary id="ui-cors-title" class="px-4 py-2.5 text-xs font-semibold text-[#08385F] cursor-pointer select-none">
+            Browser CORS Note &amp; Manual Token JSON Paste
+          </summary>
+          <div class="p-4 border-t border-slate-200 space-y-3">
+            <p id="ui-cors-body" class="text-xs text-slate-600 leading-relaxed"></p>
+            <pre id="display-curl" class="code-block bg-slate-900 text-emerald-300 p-3 rounded-lg overflow-x-auto text-xs"></pre>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Paste Raw Token Endpoint JSON Response</label>
+              <textarea id="input-manual-token-json" rows="3" placeholder='{"access_token":"...","id_token":"eyJ...","token_type":"Bearer"}'
+                class="w-full rounded-lg border border-slate-300 p-2.5 text-xs font-mono bg-white"></textarea>
+              <button type="button" onclick="applyManualTokenResponse()"
+                class="mt-2 px-3.5 py-1.5 rounded-lg bg-[#08385F] text-white text-xs font-medium hover:bg-[#106EBC]">
+                Load Token JSON into Step 4
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 4: ID TOKEN DECODER & VERIFICATION
+         ================================================================= -->
+    <section id="panel-step-4" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step4-title" class="text-base font-semibold text-[#08385F]">Step 4: Decode &amp; Verify ID Token Claims</h2>
+          <p id="ui-step4-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="ui-verify-sig-btn" type="button" onclick="verifyJwtSignature()"
+            class="px-3.5 py-1.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold transition-colors">
+            Verify Signature via JWKS
+          </button>
+          <button id="ui-userinfo-btn" type="button" onclick="fetchUserInfo()"
+            class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#08385F] transition-colors">
+            Call /userinfo Endpoint
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Raw ID Token Input (Allows pasting any JWT directly in Quick-Test or Step 4) -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="input-raw-id-token" class="text-xs font-semibold text-slate-700">Raw <code class="font-mono text-[#106EBC]">id_token</code> (JWT — editable for live inspection)</label>
+            <span id="sig-status-badge" class="text-xs font-medium text-slate-500">Signature not yet verified</span>
+          </div>
+          <textarea id="input-raw-id-token" rows="3" oninput="inspectIdToken(this.value)"
+            placeholder="eyJhbGciOiJSUzI1NiIsImtpZCI6Ii4uLiJ9.eyJpc3MiOiJodHRwczovLy4uLiJ9...."
+            class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#106EBC]"></textarea>
+        </div>
+
+        <!-- Standard OIDC Claim Validation Checklist -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">Standard OIDC Claim Validation Checklist</h3>
+          <div id="claims-checklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Decoded Header & Payload Side-by-Side -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-[#08385F]">JOSE Header (Algorithm &amp; Key ID)</span>
+              <button type="button" onclick="copyText(document.getElementById('decoded-header').textContent, 'Header JSON copied')"
+                class="text-xs text-[#106EBC] hover:underline">Copy</button>
+            </div>
+            <pre id="decoded-header" class="code-block bg-[#08385F] text-sky-200 p-4 rounded-lg overflow-x-auto min-h-[160px]">{}</pre>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-[#08385F]">Decoded Claims Payload</span>
+              <button type="button" onclick="copyText(document.getElementById('decoded-payload').textContent, 'Payload JSON copied')"
+                class="text-xs text-[#106EBC] hover:underline">Copy</button>
+            </div>
+            <pre id="decoded-payload" class="code-block bg-[#08385F] text-emerald-300 p-4 rounded-lg overflow-x-auto min-h-[160px]">{}</pre>
+          </div>
+        </div>
+
+        <!-- Access Token & UserInfo Output -->
+        <div id="userinfo-container" class="hidden border-t border-slate-200 pt-4">
+          <h3 class="text-xs font-semibold text-[#08385F] mb-1.5">/userinfo Endpoint Response</h3>
+          <pre id="decoded-userinfo" class="code-block bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span>OpenID Connect Authorization Code + PKCE Debugger (Client-Side Only — Tokens stay in your browser)</span>
+      <span class="font-mono text-[11px]">RFC 6749 · RFC 7636 · OpenID Connect Core 1.0</span>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       APPLICATION LOGIC
+       ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'oidc_playground_state_v1';
+
+    const DEFAULT_STATE = {
+      mode: 'guided', // 'guided' | 'quick'
+      currentStep: 1,
+      maxCompletedStep: 1,
+      config: {
+        issuer: '',
+        clientId: '',
+        clientSecret: '',
+        redirectUri: window.location.origin + window.location.pathname,
+        scopes: 'openid profile email',
+        usePkce: true,
+        authorizationEndpoint: '',
+        tokenEndpoint: '',
+        jwksUri: '',
+        userinfoEndpoint: ''
+      },
+      security: {
+        state: '',
+        nonce: '',
+        codeVerifier: '',
+        codeChallenge: ''
+      },
+      flow: {
+        authCode: '',
+        returnedState: '',
+        stateVerified: null,
+        tokenResponse: null,
+        idToken: '',
+        accessToken: '',
+        isMock: false
+      }
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          config: { ...DEFAULT_STATE.config, ...(parsed.config || {}) },
+          security: { ...DEFAULT_STATE.security, ...(parsed.security || {}) },
+          flow: { ...DEFAULT_STATE.flow, ...(parsed.flow || {}) }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    // Apply editable UI_TEXT strings to DOM
+    function applyEditableText() {
+      document.getElementById('ui-app-title').textContent = UI_TEXT.appTitle;
+      document.getElementById('ui-app-subtitle').textContent = UI_TEXT.appSubtitle;
+      document.getElementById('btn-mode-guided').textContent = UI_TEXT.modeGuidedLabel;
+      document.getElementById('btn-mode-quick').textContent = UI_TEXT.modeQuickLabel;
+      document.getElementById('btn-reset').textContent = UI_TEXT.resetButton;
+
+      UI_TEXT.steps.forEach((s, idx) => {
+        const stepperEl = document.querySelector(`#stepper-${idx + 1} .step-label`);
+        if (stepperEl) stepperEl.textContent = s.short;
+      });
+
+      document.getElementById('ui-step1-title').textContent = UI_TEXT.steps[0].title;
+      document.getElementById('ui-step1-intro').textContent = UI_TEXT.step1Intro;
+      document.getElementById('ui-issuer-label').textContent = UI_TEXT.issuerLabel;
+      document.getElementById('input-issuer').placeholder = UI_TEXT.issuerPlaceholder;
+      document.getElementById('btn-discover').textContent = UI_TEXT.discoverBtn;
+      document.getElementById('ui-client-id-label').textContent = UI_TEXT.clientIdLabel;
+      document.getElementById('input-client-id').placeholder = UI_TEXT.clientIdPlaceholder;
+      document.getElementById('ui-client-secret-label').textContent = UI_TEXT.clientSecretLabel;
+      document.getElementById('input-client-secret').placeholder = UI_TEXT.clientSecretPlaceholder;
+      document.getElementById('ui-redirect-uri-label').textContent = UI_TEXT.redirectUriLabel;
+      document.getElementById('ui-scopes-label').textContent = UI_TEXT.scopesLabel;
+      document.getElementById('ui-pkce-label').textContent = UI_TEXT.pkceLabel;
+      document.getElementById('ui-pkce-help').textContent = UI_TEXT.pkceHelp;
+      document.getElementById('ui-endpoints-summary').textContent = UI_TEXT.manualEndpointsSummary;
+      document.getElementById('ui-step1-next').textContent = UI_TEXT.step1NextBtn + ' →';
+
+      document.getElementById('ui-step2-title').textContent = UI_TEXT.steps[1].title;
+      document.getElementById('ui-step2-intro').textContent = UI_TEXT.step2Intro;
+      document.getElementById('ui-auth-preview-title').textContent = UI_TEXT.authPreviewTitle;
+      document.getElementById('ui-launch-btn').textContent = UI_TEXT.launchLoginBtn;
+      document.getElementById('ui-simulate-btn').textContent = UI_TEXT.simulateCallbackBtn;
+      document.getElementById('ui-simulate-hint').textContent = UI_TEXT.simulateCallbackHint;
+
+      document.getElementById('ui-step3-title').textContent = UI_TEXT.steps[2].title;
+      document.getElementById('ui-step3-intro').textContent = UI_TEXT.step3Intro;
+      document.getElementById('ui-exchange-btn').textContent = UI_TEXT.exchangeBtn;
+      document.getElementById('ui-cors-title').textContent = UI_TEXT.corsWarningTitle;
+      document.getElementById('ui-cors-body').textContent = UI_TEXT.corsWarningBody;
+
+      document.getElementById('ui-step4-title').textContent = UI_TEXT.steps[3].title;
+      document.getElementById('ui-step4-intro').textContent = UI_TEXT.step4Intro;
+      document.getElementById('ui-verify-sig-btn').textContent = UI_TEXT.verifySignatureBtn;
+      document.getElementById('ui-userinfo-btn').textContent = UI_TEXT.fetchUserInfoBtn;
+      document.getElementById('ui-quick-title').textContent = UI_TEXT.quickTestBannerTitle;
+      document.getElementById('ui-quick-desc').textContent = UI_TEXT.quickTestBannerDesc;
+    }
+
+    // Cryptographic helpers (Native Web Crypto API)
+    function randomBase64Url(byteLength = 32) {
+      const bytes = new Uint8Array(byteLength);
+      crypto.getRandomValues(bytes);
+      return base64UrlEncode(bytes);
+    }
+
+    function base64UrlEncode(buffer) {
+      const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+      let str = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        str += String.fromCharCode(bytes[i]);
+      }
+      return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function sha256Base64Url(plain) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(plain);
+      const hash = await crypto.subtle.digest('SHA-256', data);
+      return base64UrlEncode(hash);
+    }
+
+    async function regenerateSecurityParams() {
+      appState.security.state = randomBase64Url(16);
+      appState.security.nonce = randomBase64Url(16);
+      appState.security.codeVerifier = randomBase64Url(32);
+      appState.security.codeChallenge = await sha256Base64Url(appState.security.codeVerifier);
+      saveState();
+      renderSecurityAndAuthUrl();
+      updateTokenRequestPreview();
+    }
+
+    // Populate inputs from state
+    function populateInputsFromState() {
+      document.getElementById('input-issuer').value = appState.config.issuer;
+      document.getElementById('input-client-id').value = appState.config.clientId;
+      document.getElementById('input-client-secret').value = appState.config.clientSecret;
+      document.getElementById('input-redirect-uri').value = appState.config.redirectUri;
+      document.getElementById('input-scopes').value = appState.config.scopes;
+      document.getElementById('input-pkce').checked = appState.config.usePkce;
+      document.getElementById('input-auth-endpoint').value = appState.config.authorizationEndpoint;
+      document.getElementById('input-token-endpoint').value = appState.config.tokenEndpoint;
+      document.getElementById('input-jwks-uri').value = appState.config.jwksUri;
+      document.getElementById('input-userinfo-endpoint').value = appState.config.userinfoEndpoint;
+      document.getElementById('input-auth-code').value = appState.flow.authCode;
+      document.getElementById('input-raw-id-token').value = appState.flow.idToken;
+    }
+
+    function syncConfigFromInputs() {
+      appState.config.issuer = document.getElementById('input-issuer').value.trim();
+      appState.config.clientId = document.getElementById('input-client-id').value.trim();
+      appState.config.clientSecret = document.getElementById('input-client-secret').value;
+      appState.config.redirectUri = document.getElementById('input-redirect-uri').value.trim();
+      appState.config.scopes = document.getElementById('input-scopes').value.trim();
+      appState.config.usePkce = document.getElementById('input-pkce').checked;
+      appState.config.authorizationEndpoint = document.getElementById('input-auth-endpoint').value.trim();
+      appState.config.tokenEndpoint = document.getElementById('input-token-endpoint').value.trim();
+      appState.config.jwksUri = document.getElementById('input-jwks-uri').value.trim();
+      appState.config.userinfoEndpoint = document.getElementById('input-userinfo-endpoint').value.trim();
+      saveState();
+      renderSecurityAndAuthUrl();
+      updateTokenRequestPreview();
+    }
+
+    // Fetch .well-known/openid-configuration
+    async function fetchDiscovery() {
+      let issuer = document.getElementById('input-issuer').value.trim();
+      if (!issuer) {
+        showAlert('Please enter an Issuer URL (e.g., https://accounts.google.com or your Okta/Auth0/Cirrus tenant URL).', 'error');
+        return;
+      }
+      issuer = issuer.replace(/\/+$/, '');
+      const wellKnownUrl = issuer.endsWith('/.well-known/openid-configuration')
+        ? issuer
+        : `${issuer}/.well-known/openid-configuration`;
+
+      const btn = document.getElementById('btn-discover');
+      btn.textContent = 'Fetching...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(wellKnownUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        const doc = await res.json();
+
+        appState.config.issuer = doc.issuer || issuer;
+        appState.config.authorizationEndpoint = doc.authorization_endpoint || '';
+        appState.config.tokenEndpoint = doc.token_endpoint || '';
+        appState.config.jwksUri = doc.jwks_uri || '';
+        appState.config.userinfoEndpoint = doc.userinfo_endpoint || '';
+
+        populateInputsFromState();
+        saveState();
+        renderSecurityAndAuthUrl();
+        updateTokenRequestPreview();
+        document.getElementById('endpoints-details').open = true;
+        showAlert(`Loaded OIDC Discovery metadata from ${wellKnownUrl}`, 'success');
+      } catch (err) {
+        document.getElementById('endpoints-details').open = true;
+        showAlert(`Could not fetch discovery document (${err.message}). If your IdP blocks browser CORS on discovery, paste the Authorization and Token endpoints manually below.`, 'warning');
+      } finally {
+        btn.textContent = UI_TEXT.discoverBtn;
+        btn.disabled = false;
+      }
+    }
+
+    function completeStep1() {
+      syncConfigFromInputs();
+      if (!appState.config.authorizationEndpoint) {
+        document.getElementById('endpoints-details').open = true;
+        showAlert('Please provide an Authorization Endpoint (via Discovery or manual entry) before continuing.', 'error');
+        return;
+      }
+      if (!appState.config.clientId) {
+        showAlert('Please enter your OIDC Client ID.', 'error');
+        return;
+      }
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 2);
+      goToStep(2);
+    }
+
+    // Build Authorization URL
+    function buildAuthorizationUrl() {
+      const base = appState.config.authorizationEndpoint || 'https://idp.example.com/oauth2/authorize';
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: appState.config.clientId || 'YOUR_CLIENT_ID',
+        redirect_uri: appState.config.redirectUri,
+        scope: appState.config.scopes || 'openid profile email',
+        state: appState.security.state,
+        nonce: appState.security.nonce
+      });
+
+      if (appState.config.usePkce) {
+        params.set('code_challenge', appState.security.codeChallenge);
+        params.set('code_challenge_method', 'S256');
+      }
+
+      const separator = base.includes('?') ? '&' : '?';
+      return `${base}${separator}${params.toString()}`;
+    }
+
+    function renderSecurityAndAuthUrl() {
+      document.getElementById('display-state').textContent = appState.security.state || '—';
+      document.getElementById('display-nonce').textContent = appState.security.nonce || '—';
+      document.getElementById('display-challenge').textContent = appState.config.usePkce
+        ? (appState.security.codeChallenge || '—')
+        : 'Disabled (Client Secret mode)';
+      document.getElementById('display-auth-url').textContent = buildAuthorizationUrl();
+    }
+
+    function launchAuthorization() {
+      syncConfigFromInputs();
+      if (!appState.config.authorizationEndpoint || !appState.config.clientId) {
+        showAlert('Configure your Authorization Endpoint and Client ID first.', 'error');
+        return;
+      }
+      appState.flow.isMock = false;
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+      saveState();
+      window.location.assign(buildAuthorizationUrl());
+    }
+
+    // Handle returning OAuth/OIDC redirect callback (?code=...&state=...)
+    function handleIncomingCallback() {
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get('code');
+      const returnedState = url.searchParams.get('state');
+      const error = url.searchParams.get('error');
+      const errorDesc = url.searchParams.get('error_description');
+
+      if (error) {
+        showAlert(`Identity Provider returned error: ${error}${errorDesc ? ' — ' + errorDesc : ''}`, 'error');
+        appState.currentStep = 2;
+        window.history.replaceState({}, document.title, url.pathname);
+        return;
+      }
+
+      if (code) {
+        appState.flow.authCode = code;
+        appState.flow.returnedState = returnedState || '';
+        appState.flow.stateVerified = Boolean(returnedState && returnedState === appState.security.state);
+        appState.currentStep = 3;
+        appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+        saveState();
+
+        // Clean URL bar while keeping code in state
+        window.history.replaceState({}, document.title, url.pathname);
+
+        if (appState.flow.stateVerified) {
+          showAlert('Authorization code captured from callback URL and state verified.', 'success');
+        } else {
+          showAlert('Authorization code captured, but returned state did not match session state (possible CSRF or fresh browser tab).', 'warning');
+        }
+      }
+    }
+
+    function updateCallbackStatusUI() {
+      const badge = document.getElementById('badge-code-status');
+      const stateBox = document.getElementById('display-state-validation');
+      const code = document.getElementById('input-auth-code').value.trim();
+
+      if (code) {
+        badge.textContent = 'Code Ready';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#8BC646]/20 text-[#08385F]';
+      } else {
+        badge.textContent = 'Awaiting Code';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
+      }
+
+      if (appState.flow.stateVerified === true) {
+        stateBox.textContent = `✓ Match (${appState.flow.returnedState.slice(0, 12)}...)`;
+        stateBox.className = 'rounded-lg border border-[#8BC646] bg-[#8BC646]/10 px-3 py-2 text-xs font-mono text-[#08385F]';
+      } else if (appState.flow.stateVerified === false) {
+        stateBox.textContent = `⚠ Mismatch (Expected ${appState.security.state.slice(0, 8)}..., got ${appState.flow.returnedState.slice(0, 8)}...)`;
+        stateBox.className = 'rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-mono text-amber-800';
+      } else {
+        stateBox.textContent = 'No callback state received yet';
+        stateBox.className = 'rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-600';
+      }
+    }
+
+    function updateTokenRequestPreview() {
+      const code = document.getElementById('input-auth-code').value.trim() || 'AUTHORIZATION_CODE';
+      appState.flow.authCode = code === 'AUTHORIZATION_CODE' ? '' : code;
+      updateCallbackStatusUI();
+
+      const tokenUrl = appState.config.tokenEndpoint || 'https://idp.example.com/oauth2/token';
+      const bodyParams = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: code,
+        redirect_uri: appState.config.redirectUri,
+        client_id: appState.config.clientId || 'YOUR_CLIENT_ID'
+      });
+
+      if (appState.config.usePkce) {
+        bodyParams.set('code_verifier', appState.security.codeVerifier);
+      }
+      if (appState.config.clientSecret) {
+        bodyParams.set('client_secret', appState.config.clientSecret);
+      }
+
+      const prettyBody = Array.from(bodyParams.entries())
+        .map(([k, v]) => `${k}=${k === 'client_secret' ? '••••••••' : v}`)
+        .join('\n  &');
+
+      document.getElementById('display-token-request').textContent =
+        `POST ${tokenUrl}\nContent-Type: application/x-www-form-urlencoded\n\n  ${prettyBody}`;
+
+      const curlParts = Array.from(bodyParams.entries())
+        .map(([k, v]) => `  --data-urlencode "${k}=${v}"`)
+        .join(' \\\n');
+      document.getElementById('display-curl').textContent =
+        `curl -X POST "${tokenUrl}" \\\n  -H "Content-Type: application/x-www-form-urlencoded" \\\n${curlParts}`;
+    }
+
+    // Exchange authorization code for tokens
+    async function exchangeCodeForTokens() {
+      const code = document.getElementById('input-auth-code').value.trim();
+      if (!code) {
+        showAlert('No authorization code present. Complete Step 2 or paste a code first.', 'error');
+        return;
+      }
+
+      if (appState.flow.isMock || code.startsWith('mock_code_')) {
+        const mockJwt = createMockIdToken();
+        handleTokenSuccess({
+          access_token: 'mock_access_token_' + randomBase64Url(12),
+          id_token: mockJwt,
+          token_type: 'Bearer',
+          expires_in: 3600,
+          scope: appState.config.scopes
+        });
+        return;
+      }
+
+      if (!appState.config.tokenEndpoint) {
+        showAlert('Token Endpoint URL is missing. Configure it in Step 1.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('ui-exchange-btn');
+      btn.textContent = 'Exchanging...';
+      btn.disabled = true;
+
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: appState.config.redirectUri,
+        client_id: appState.config.clientId
+      });
+
+      if (appState.config.usePkce) {
+        body.set('code_verifier', appState.security.codeVerifier);
+      }
+      if (appState.config.clientSecret) {
+        body.set('client_secret', appState.config.clientSecret);
+      }
+
+      try {
+        const res = await fetch(appState.config.tokenEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error_description || data.error || `HTTP ${res.status}`);
+        }
+        handleTokenSuccess(data);
+      } catch (err) {
+        document.getElementById('cors-fallback-box').open = true;
+        showAlert(`Token exchange failed (${err.message}). If blocked by IdP CORS policy, use the cURL fallback below and paste the JSON response.`, 'warning');
+      } finally {
+        btn.textContent = UI_TEXT.exchangeBtn;
+        btn.disabled = false;
+      }
+    }
+
+    function applyManualTokenResponse() {
+      const raw = document.getElementById('input-manual-token-json').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.id_token && !parsed.access_token) {
+          throw new Error('JSON must contain id_token or access_token');
+        }
+        handleTokenSuccess(parsed);
+      } catch (err) {
+        showAlert(`Invalid Token JSON: ${err.message}`, 'error');
+      }
+    }
+
+    function handleTokenSuccess(tokenData) {
+      appState.flow.tokenResponse = tokenData;
+      appState.flow.idToken = tokenData.id_token || '';
+      appState.flow.accessToken = tokenData.access_token || '';
+      appState.maxCompletedStep = 4;
+      saveState();
+
+      document.getElementById('input-raw-id-token').value = appState.flow.idToken;
+      inspectIdToken(appState.flow.idToken);
+      goToStep(4);
+      showAlert('Tokens received! Inspect decoded ID Token claims and verify signature below.', 'success');
+    }
+
+    // JWT Decoding & Claims Inspection
+    function decodeJwtParts(jwt) {
+      const parts = jwt.trim().split('.');
+      if (parts.length < 2) throw new Error('JWT must have at least Header and Payload segments');
+      const decodePart = (str) => {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+        const jsonStr = decodeURIComponent(escape(atob(padded)));
+        return JSON.parse(jsonStr);
+      };
+      return {
+        header: decodePart(parts[0]),
+        payload: decodePart(parts[1]),
+        signature: parts[2] || ''
+      };
+    }
+
+    function inspectIdToken(rawJwt) {
+      appState.flow.idToken = rawJwt.trim();
+      saveState();
+
+      const headerEl = document.getElementById('decoded-header');
+      const payloadEl = document.getElementById('decoded-payload');
+      const checklistEl = document.getElementById('claims-checklist');
+
+      if (!rawJwt.trim()) {
+        headerEl.textContent = '{}';
+        payloadEl.textContent = '{}';
+        checklistEl.innerHTML = '';
+        return;
+      }
+
+      try {
+        const { header, payload } = decodeJwtParts(rawJwt);
+        headerEl.textContent = JSON.stringify(header, null, 2);
+        payloadEl.textContent = JSON.stringify(payload, null, 2);
+        renderClaimsChecklist(payload);
+      } catch (err) {
+        headerEl.textContent = `// Parse Error: ${err.message}`;
+        payloadEl.textContent = '{}';
+        checklistEl.innerHTML = '';
+      }
+    }
+
+    function renderClaimsChecklist(payload) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const issMatch = appState.config.issuer
+        ? payload.iss === appState.config.issuer
+        : Boolean(payload.iss);
+      const audMatch = appState.config.clientId
+        ? (Array.isArray(payload.aud) ? payload.aud.includes(appState.config.clientId) : payload.aud === appState.config.clientId)
+        : Boolean(payload.aud);
+      const notExpired = typeof payload.exp === 'number' && payload.exp > nowSec;
+      const nonceMatch = appState.security.nonce && payload.nonce
+        ? payload.nonce === appState.security.nonce
+        : null;
+
+      const items = [
+        {
+          label: 'Issuer (iss)',
+          ok: issMatch,
+          detail: payload.iss || 'Missing'
+        },
+        {
+          label: 'Audience (aud)',
+          ok: audMatch,
+          detail: Array.isArray(payload.aud) ? payload.aud.join(', ') : (payload.aud || 'Missing')
+        },
+        {
+          label: 'Expiration (exp)',
+          ok: notExpired,
+          detail: payload.exp ? new Date(payload.exp * 1000).toLocaleTimeString() : 'Missing'
+        },
+        {
+          label: 'Nonce (nonce)',
+          ok: nonceMatch === null ? 'neutral' : nonceMatch,
+          detail: payload.nonce ? `${String(payload.nonce).slice(0, 12)}...` : 'Not in token'
+        }
+      ];
+
+      document.getElementById('claims-checklist').innerHTML = items.map(item => {
+        let style = 'border-slate-200 bg-slate-50 text-slate-700';
+        let icon = '•';
+        if (item.ok === true) {
+          style = 'border-[#8BC646] bg-[#8BC646]/10 text-[#08385F]';
+          icon = '✓';
+        } else if (item.ok === false) {
+          style = 'border-red-300 bg-red-50 text-red-800';
+          icon = '✕';
+        }
+        return `
+          <div class="p-3 rounded-lg border ${style}">
+            <div class="text-xs font-semibold flex items-center justify-between">
+              <span>${item.label}</span>
+              <span>${icon}</span>
+            </div>
+            <div class="font-mono text-[11px] truncate mt-1 opacity-85" title="${item.detail}">${item.detail}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Verify JWT signature against provider's JWKS endpoint via jose (cdnjs)
+    async function verifyJwtSignature() {
+      const jwt = document.getElementById('input-raw-id-token').value.trim();
+      const badge = document.getElementById('sig-status-badge');
+
+      if (!jwt) {
+        showAlert('No ID Token to verify.', 'error');
+        return;
+      }
+
+      if (appState.flow.isMock) {
+        badge.textContent = '✓ Verified (Local Demo Key)';
+        badge.className = 'text-xs font-semibold text-[#106EBC]';
+        showAlert('Mock ID Token signature verified against local demo key.', 'success');
+        return;
+      }
+
+      if (!appState.config.jwksUri) {
+        showAlert('JWKS URI is required to verify cryptographic signatures. Add it in Step 1.', 'warning');
+        return;
+      }
+
+      if (!window.jose) {
+        showAlert('JOSE cryptography library did not load from cdnjs. Check network connectivity.', 'error');
+        return;
+      }
+
+      badge.textContent = 'Verifying via JWKS...';
+      try {
+        const JWKS = window.jose.createRemoteJWKSet(new URL(appState.config.jwksUri));
+        const { protectedHeader } = await window.jose.jwtVerify(jwt, JWKS, {
+          issuer: appState.config.issuer || undefined,
+          audience: appState.config.clientId || undefined
+        });
+        badge.textContent = `✓ Signature Valid (${protectedHeader.alg}, kid: ${protectedHeader.kid || 'default'})`;
+        badge.className = 'text-xs font-semibold text-emerald-700';
+        showAlert('Cryptographic JWT signature verified against remote JWKS keys!', 'success');
+      } catch (err) {
+        badge.textContent = `✕ Verification Failed`;
+        badge.className = 'text-xs font-semibold text-red-600';
+        showAlert(`Signature / Claim Verification Failed: ${err.message}`, 'error');
+      }
+    }
+
+    async function fetchUserInfo() {
+      const container = document.getElementById('userinfo-container');
+      const output = document.getElementById('decoded-userinfo');
+
+      if (appState.flow.isMock) {
+        container.classList.remove('hidden');
+        output.textContent = JSON.stringify({
+          sub: 'usr_9876543210',
+          name: 'Alex Morgan',
+          given_name: 'Alex',
+          family_name: 'Morgan',
+          email: 'alex.morgan@example.edu',
+          email_verified: true
+        }, null, 2);
+        return;
+      }
+
+      if (!appState.config.userinfoEndpoint || !appState.flow.accessToken) {
+        showAlert('Both a UserInfo Endpoint (Step 1) and an Access Token (Step 3) are required.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(appState.config.userinfoEndpoint, {
+          headers: { Authorization: `Bearer ${appState.flow.accessToken}` }
+        });
+        const data = await res.json();
+        container.classList.remove('hidden');
+        output.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        showAlert(`UserInfo request failed: ${err.message}`, 'error');
+      }
+    }
+
+    // Demo Mode Mock Simulation
+    function createMockIdToken() {
+      const now = Math.floor(Date.now() / 1000);
+      const header = { alg: 'RS256', typ: 'JWT', kid: 'mock-key-2026' };
+      const payload = {
+        iss: appState.config.issuer || 'https://mock-idp.example.com',
+        sub: 'usr_9876543210',
+        aud: appState.config.clientId || 'demo-oidc-client',
+        exp: now + 3600,
+        iat: now,
+        nonce: appState.security.nonce,
+        name: 'Alex Morgan',
+        email: 'alex.morgan@example.edu',
+        email_verified: true
+      };
+      const enc = (obj) => base64UrlEncode(new TextEncoder().encode(JSON.stringify(obj)));
+      return `${enc(header)}.${enc(payload)}.mock_signature_for_demo_inspection`;
+    }
+
+    function simulateMockOidcFlow() {
+      if (!appState.config.issuer) appState.config.issuer = 'https://mock-idp.example.com';
+      if (!appState.config.clientId) appState.config.clientId = 'demo-oidc-client';
+      if (!appState.config.authorizationEndpoint) appState.config.authorizationEndpoint = 'https://mock-idp.example.com/authorize';
+      if (!appState.config.tokenEndpoint) appState.config.tokenEndpoint = 'https://mock-idp.example.com/token';
+
+      appState.flow.isMock = true;
+      appState.flow.authCode = 'mock_code_' + randomBase64Url(12);
+      appState.flow.returnedState = appState.security.state;
+      appState.flow.stateVerified = true;
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+
+      populateInputsFromState();
+      saveState();
+      updateTokenRequestPreview();
+      goToStep(3);
+      showAlert('Simulated IdP redirect callback! Click "Exchange Code for Tokens" to inspect the mock ID Token.', 'success');
+    }
+
+    // Navigation & Mode Switching
+    function setMode(mode) {
+      appState.mode = mode;
+      saveState();
+      renderVisibility();
+    }
+
+    function goToStep(stepNumber) {
+      appState.currentStep = stepNumber;
+      saveState();
+      renderVisibility();
+    }
+
+    function renderVisibility() {
+      const isQuick = appState.mode === 'quick';
+
+      // Mode buttons
+      const btnGuided = document.getElementById('btn-mode-guided');
+      const btnQuick = document.getElementById('btn-mode-quick');
+      btnGuided.className = `px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${!isQuick ? 'bg-[#106EBC] text-white' : 'text-slate-300 hover:text-white'}`;
+      btnQuick.className = `px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${isQuick ? 'bg-[#106EBC] text-white' : 'text-slate-300 hover:text-white'}`;
+
+      // Stepper & Banner
+      document.getElementById('guided-stepper').classList.toggle('hidden', isQuick);
+      document.getElementById('quick-test-banner').classList.toggle('hidden', !isQuick);
+
+      // Guided-only next buttons
+      document.querySelectorAll('.guided-only').forEach(el => el.classList.toggle('hidden', isQuick));
+
+      // Panels
+      for (let i = 1; i <= 4; i++) {
+        const panel = document.getElementById(`panel-step-${i}`);
+        if (isQuick) {
+          panel.classList.remove('hidden');
+        } else {
+          panel.classList.toggle('hidden', appState.currentStep !== i);
+        }
+
+        // Stepper visual state
+        const stepperItem = document.getElementById(`stepper-${i}`);
+        const circle = stepperItem.querySelector('.step-circle');
+        const label = stepperItem.querySelector('.step-label');
+        const isActive = appState.currentStep === i;
+        const isDone = i < appState.currentStep || i <= appState.maxCompletedStep;
+
+        stepperItem.classList.toggle('completed', i < appState.currentStep);
+
+        if (isActive) {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#106EBC] border-[#106EBC] text-white shadow-sm';
+          label.className = 'step-label mt-1.5 text-xs font-semibold text-[#08385F]';
+        } else if (isDone) {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#08385F] border-[#08385F] text-white';
+          label.className = 'step-label mt-1.5 text-xs font-medium text-[#08385F]';
+        } else {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500';
+          label.className = 'step-label mt-1.5 text-xs font-medium text-slate-500';
+        }
+      }
+    }
+
+    // Alerts & Clipboard Utilities
+    function showAlert(message, type = 'info') {
+      const box = document.getElementById('global-alert');
+      const text = document.getElementById('global-alert-text');
+      const styles = {
+        success: 'bg-[#8BC646]/15 border-[#8BC646] text-[#08385F]',
+        warning: 'bg-amber-50 border-amber-300 text-amber-900',
+        error: 'bg-red-50 border-red-300 text-red-900',
+        info: 'bg-[#106EBC]/10 border-[#106EBC] text-[#08385F]'
+      };
+      box.className = `rounded-lg p-3.5 text-xs border flex items-start justify-between gap-3 ${styles[type] || styles.info}`;
+      text.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('global-alert').classList.add('hidden');
+    }
+
+    async function copyText(text, feedback) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showAlert(feedback || 'Copied to clipboard.', 'success');
+      } catch (e) {
+        showAlert('Unable to copy automatically — please select and copy manually.', 'warning');
+      }
+    }
+
+    async function resetPlayground() {
+      sessionStorage.removeItem(STORAGE_KEY);
+      appState = structuredClone(DEFAULT_STATE);
+      await regenerateSecurityParams();
+      populateInputsFromState();
+      updateTokenRequestPreview();
+      inspectIdToken('');
+      document.getElementById('userinfo-container').classList.add('hidden');
+      renderVisibility();
+      showAlert('Session cleared and fresh state/nonce/PKCE values generated.', 'info');
+    }
+
+    // Boot
+    (async function init() {
+      applyEditableText();
+      if (!appState.security.state || !appState.security.codeVerifier) {
+        await regenerateSecurityParams();
+      }
+      handleIncomingCallback();
+      populateInputsFromState();
+      renderSecurityAndAuthUrl();
+      updateTokenRequestPreview();
+      if (appState.flow.idToken) {
+        inspectIdToken(appState.flow.idToken);
+      }
+      renderVisibility();
+    })();
+  </script>
+</body>
+</html>

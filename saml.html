@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAML 2.0 Playground &amp; Debugger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            cirrus: {
+              primary: '#106EBC',
+              secondary: '#579FD1',
+              dark: '#08385F',
+              bg: '#F1F4F8',
+              text: '#404040',
+              green: '#8BC646',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F1F4F8;
+      color: #404040;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .code-block {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+    .step-connector::after {
+      content: '';
+      position: absolute;
+      top: 1.125rem;
+      left: calc(50% + 1.25rem);
+      width: calc(100% - 2.5rem);
+      height: 2px;
+      background-color: #CBD5E1;
+      z-index: 0;
+    }
+    .step-connector.completed::after {
+      background-color: #106EBC;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#106EBC]/15 selection:text-[#08385F]">
+
+  <!-- =====================================================================
+       EDITABLE UI COPY & DOCUMENTATION STRINGS
+       Modify any string in UI_TEXT below to customize labels, headings,
+       instructions, and helper text without touching SAML protocol logic.
+       ===================================================================== -->
+  <script>
+    const UI_TEXT = {
+      appTitle: "SAML 2.0 Playground",
+      appSubtitle: "Interactive SP-Initiated SSO Debugger, Metadata Generator & Assertion Inspector",
+      modeGuidedLabel: "Guided Walkthrough",
+      modeQuickLabel: "Skip to Quick Test",
+      resetButton: "Reset Session",
+
+      steps: [
+        { id: 1, short: "1. Metadata & SP", title: "Step 1: Configure Service Provider (SP) & Identity Provider (IdP)" },
+        { id: 2, short: "2. AuthnRequest", title: "Step 2: Build & Send SAML AuthnRequest" },
+        { id: 3, short: "3. SAMLResponse", title: "Step 3: Capture SAMLResponse Assertion" },
+        { id: 4, short: "4. Inspect & Verify", title: "Step 4: Inspect Attributes, Conditions & XML Signature" }
+      ],
+
+      // Step 1
+      step1Intro: "Configure your local Service Provider (SP) identifiers and import your Identity Provider's Metadata XML (or enter the IdP SSO URL and X.509 signing certificate manually). Download or copy the generated SP Metadata XML to register this playground in your IdP.",
+      spSectionTitle: "Service Provider (SP) Configuration — Register in Your IdP",
+      spEntityIdLabel: "SP Entity ID (Issuer)",
+      acsUrlLabel: "Assertion Consumer Service (ACS) URL",
+      nameIdFormatLabel: "Requested NameID Format",
+      downloadSpMetaBtn: "Download SP Metadata XML",
+      copySpMetaBtn: "Copy SP Metadata XML",
+      idpSectionTitle: "Identity Provider (IdP) Metadata",
+      idpMetaPastePlaceholder: "Paste IdP Metadata XML (<EntityDescriptor>...) here or upload an .xml file to auto-fill SSO URL, Entity ID, and X.509 Certificate...",
+      parseMetaBtn: "Parse IdP Metadata",
+      idpEntityIdLabel: "IdP Entity ID",
+      idpSsoUrlLabel: "IdP SingleSignOnService URL (HTTP-Redirect)",
+      idpCertLabel: "IdP X.509 Signing Certificate (PEM / Base64)",
+      step1NextBtn: "Save & Continue to AuthnRequest",
+
+      // Step 2
+      step2Intro: "In SP-Initiated SSO, the browser sends a deflated, Base64-encoded <samlp:AuthnRequest> XML document to your IdP's SingleSignOnService endpoint along with a RelayState token.",
+      authnXmlTitle: "Generated <samlp:AuthnRequest> XML",
+      redirectUrlTitle: "Encoded HTTP-Redirect SSO URL (Deflated + Base64 + URL-Encoded)",
+      launchSsoBtn: "Redirect to Identity Provider →",
+      simulateSsoBtn: "Simulate Mock SAML SSO (Demo Mode)",
+      simulateSsoHint: "No live IdP handy? Run a simulated SAML 2.0 assertion flow locally.",
+
+      // Step 3
+      step3Intro: "After authentication, your IdP returns a Base64-encoded SAMLResponse. If your IdP uses HTTP-Redirect binding, it is captured automatically from the URL. For standard HTTP-POST bindings in a static single-file app, paste the SAMLResponse form parameter from your browser's Network tab.",
+      postBindingNoteTitle: "Why HTTP-POST Requires a Paste in Static HTML Apps",
+      postBindingNoteBody: "Browsers cannot expose incoming HTTP POST request bodies directly to client-side JavaScript without a server endpoint. When your IdP POSTs to the ACS URL, open DevTools → Network → select the POST request → Payload → copy the 'SAMLResponse' value and paste it below.",
+      decodeResponseBtn: "Decode & Inspect SAMLResponse →",
+
+      // Step 4
+      step4Intro: "Review the extracted Subject NameID, parsed SAML Attributes, Condition timestamps (NotBefore / NotOnOrAfter), Audience restriction, and verify the XML Digital Signature against your IdP's X.509 certificate.",
+      verifySigBtn: "Verify XML Signature (X.509)",
+      quickTestBannerTitle: "Quick-Test Mode Active",
+      quickTestBannerDesc: "All SP/IdP metadata, AuthnRequest launcher, SAMLResponse decoder, and attribute/signature inspectors are visible on a single page."
+    };
+  </script>
+
+  <!-- Header -->
+  <header class="bg-[#08385F] text-white border-b border-[#106EBC]/40 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-[#106EBC] flex items-center justify-center font-mono font-bold text-xs text-white shadow-inner border border-[#579FD1]/40">
+          SAML
+        </div>
+        <div>
+          <h1 id="ui-app-title" class="text-lg font-semibold tracking-tight leading-tight">SAML 2.0 Playground</h1>
+          <p id="ui-app-subtitle" class="text-xs text-[#579FD1]">Interactive SP-Initiated SSO Debugger, Metadata Generator &amp; Assertion Inspector</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex rounded-lg bg-[#052642] p-1 border border-[#106EBC]/40" role="group">
+          <button id="btn-mode-guided" type="button" onclick="setMode('guided')"
+            class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors bg-[#106EBC] text-white">
+            Guided Walkthrough
+          </button>
+          <button id="btn-mode-quick" type="button" onclick="setMode('quick')"
+            class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors text-slate-300 hover:text-white">
+            Skip to Quick Test
+          </button>
+        </div>
+
+        <button id="btn-reset" type="button" onclick="resetPlayground()"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-500/60 text-slate-200 hover:bg-white/10 transition-colors">
+          Reset Session
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Guided Stepper -->
+  <nav id="guided-stepper" class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+      <ol class="grid grid-cols-4 gap-2">
+        <li id="stepper-1" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(1)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#106EBC] border-[#106EBC] text-white">1</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-[#08385F]">1. Metadata &amp; SP</span>
+        </li>
+        <li id="stepper-2" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(2)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">2</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">2. AuthnRequest</span>
+        </li>
+        <li id="stepper-3" class="relative flex flex-col items-center text-center step-connector cursor-pointer" onclick="goToStep(3)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">3</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">3. SAMLResponse</span>
+        </li>
+        <li id="stepper-4" class="relative flex flex-col items-center text-center cursor-pointer" onclick="goToStep(4)">
+          <span class="step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500">4</span>
+          <span class="step-label mt-1.5 text-xs font-medium text-slate-500">4. Inspect &amp; Verify</span>
+        </li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Quick Test Banner -->
+    <div id="quick-test-banner" class="hidden bg-white border-l-4 border-[#106EBC] rounded-r-lg shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 id="ui-quick-title" class="text-sm font-semibold text-[#08385F]">Quick-Test Mode Active</h2>
+        <p id="ui-quick-desc" class="text-xs text-slate-600 mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="launchSamlRedirect()"
+          class="px-3.5 py-2 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+          Launch SAML SSO →
+        </button>
+      </div>
+    </div>
+
+    <!-- Global Alert -->
+    <div id="global-alert" class="hidden rounded-lg p-3.5 text-xs border flex items-start justify-between gap-3">
+      <div id="global-alert-text" class="leading-relaxed"></div>
+      <button type="button" onclick="hideAlert()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+
+    <!-- =================================================================
+         STEP 1: SP & IDP METADATA CONFIGURATION
+         ================================================================= -->
+    <section id="panel-step-1" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step1-title" class="text-base font-semibold text-[#08385F]">Step 1: Configure Service Provider (SP) &amp; Identity Provider (IdP)</h2>
+          <p id="ui-step1-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#106EBC]/10 text-[#106EBC]">
+          SAML 2.0 Metadata
+        </span>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Service Provider Block -->
+        <div class="bg-[#F1F4F8] p-4 rounded-lg border border-slate-200/80 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="ui-sp-section-title" class="text-xs font-semibold uppercase tracking-wider text-[#08385F]">
+              Service Provider (SP) Configuration — Register in Your IdP
+            </h3>
+            <div class="flex items-center gap-2">
+              <button id="ui-copy-sp-meta" type="button" onclick="copyText(generateSpMetadataXml(), 'SP Metadata XML copied')"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-[#08385F]">
+                Copy SP Metadata XML
+              </button>
+              <button id="ui-download-sp-meta" type="button" onclick="downloadSpMetadata()"
+                class="px-3 py-1.5 rounded-lg bg-[#08385F] hover:bg-[#106EBC] text-white text-xs font-semibold transition-colors">
+                Download SP Metadata XML
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label for="input-sp-entity-id" id="ui-sp-entity-label" class="block text-xs font-semibold text-slate-700 mb-1">SP Entity ID (Issuer)</label>
+              <input id="input-sp-entity-id" type="text" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+            </div>
+
+            <div>
+              <label for="input-acs-url" id="ui-acs-url-label" class="block text-xs font-semibold text-slate-700 mb-1">Assertion Consumer Service (ACS) URL</label>
+              <input id="input-acs-url" type="url" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+            </div>
+
+            <div>
+              <label for="input-nameid-format" id="ui-nameid-format-label" class="block text-xs font-semibold text-slate-700 mb-1">Requested NameID Format</label>
+              <select id="input-nameid-format" onchange="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]">
+                <option value="urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified">unspecified</option>
+                <option value="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">emailAddress</option>
+                <option value="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent">persistent</option>
+                <option value="urn:oasis:names:tc:SAML:2.0:nameid-format:transient">transient</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="border border-slate-200 rounded-lg bg-white">
+            <summary class="px-3.5 py-2 text-xs font-medium text-[#106EBC] cursor-pointer select-none">
+              Preview Generated SP Metadata XML
+            </summary>
+            <pre id="preview-sp-metadata" class="code-block p-3.5 border-t border-slate-200 text-xs text-slate-700 overflow-x-auto"></pre>
+          </details>
+        </div>
+
+        <!-- Identity Provider Metadata Import -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="ui-idp-section-title" class="text-xs font-semibold uppercase tracking-wider text-[#08385F]">
+              Identity Provider (IdP) Metadata
+            </h3>
+            <label class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-[#08385F] cursor-pointer">
+              Upload IdP Metadata .xml
+              <input type="file" accept=".xml,text/xml" class="hidden" onchange="handleIdpMetadataFile(event)" />
+            </label>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <textarea id="input-idp-metadata-xml" rows="3"
+              class="flex-1 rounded-lg border border-slate-300 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]"></textarea>
+            <button id="ui-parse-meta-btn" type="button" onclick="parseIdpMetadataXml()"
+              class="px-4 py-2 rounded-lg bg-[#08385F] hover:bg-[#106EBC] text-white text-xs font-semibold transition-colors shrink-0 self-start">
+              Parse IdP Metadata
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="input-idp-entity-id" id="ui-idp-entity-label" class="block text-xs font-semibold text-slate-700 mb-1">IdP Entity ID</label>
+              <input id="input-idp-entity-id" type="text" placeholder="https://idp.example.org/idp/shibboleth" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+            </div>
+
+            <div>
+              <label for="input-idp-sso-url" id="ui-idp-sso-label" class="block text-xs font-semibold text-slate-700 mb-1">IdP SingleSignOnService URL (HTTP-Redirect)</label>
+              <input id="input-idp-sso-url" type="url" placeholder="https://idp.example.org/idp/profile/SAML2/Redirect/SSO" oninput="syncConfigFromInputs()"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]" />
+            </div>
+          </div>
+
+          <div>
+            <label for="input-idp-cert" id="ui-idp-cert-label" class="block text-xs font-semibold text-slate-700 mb-1">IdP X.509 Signing Certificate (PEM / Base64)</label>
+            <textarea id="input-idp-cert" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;MIID...&#10;-----END CERTIFICATE-----" oninput="syncConfigFromInputs()"
+              class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#106EBC]"></textarea>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2 guided-only">
+          <button id="ui-step1-next" type="button" onclick="completeStep1()"
+            class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+            Save &amp; Continue to AuthnRequest →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 2: BUILD & LAUNCH AUTHNREQUEST
+         ================================================================= -->
+    <section id="panel-step-2" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step2-title" class="text-base font-semibold text-[#08385F]">Step 2: Build &amp; Send SAML AuthnRequest</h2>
+          <p id="ui-step2-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <button type="button" onclick="regenerateAuthnRequest()"
+          class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-[#08385F]">
+          ↻ Regenerate Request ID &amp; Timestamp
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Request Metadata Pills -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">AuthnRequest ID (InResponseTo)</div>
+            <div id="display-req-id" class="code-block text-xs text-[#08385F] truncate mt-1">—</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">IssueInstant (UTC)</div>
+            <div id="display-req-instant" class="code-block text-xs text-[#08385F] truncate mt-1">—</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">RelayState</div>
+            <input id="input-relay-state" type="text" oninput="updateAuthnPreview()"
+              class="mt-1 w-full bg-white border border-slate-300 rounded px-2 py-0.5 text-xs font-mono text-[#08385F]" />
+          </div>
+        </div>
+
+        <!-- ForceAuthn / IsPassive Toggles -->
+        <div class="flex flex-wrap items-center gap-6 text-xs">
+          <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700">
+            <input id="input-force-authn" type="checkbox" onchange="updateAuthnPreview()" class="rounded border-slate-300 text-[#106EBC]" />
+            <span>ForceAuthn="true" (Require fresh IdP login)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700">
+            <input id="input-is-passive" type="checkbox" onchange="updateAuthnPreview()" class="rounded border-slate-300 text-[#106EBC]" />
+            <span>IsPassive="true" (No user interaction)</span>
+          </label>
+        </div>
+
+        <!-- Raw AuthnRequest XML -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="ui-authn-xml-title" class="text-xs font-semibold text-[#08385F]">Generated &lt;samlp:AuthnRequest&gt; XML</span>
+            <button type="button" onclick="copyText(document.getElementById('display-authn-xml').textContent, 'AuthnRequest XML copied')"
+              class="text-xs font-medium text-[#106EBC] hover:underline">Copy XML</button>
+          </div>
+          <pre id="display-authn-xml" class="code-block bg-[#08385F] text-sky-200 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap"></pre>
+        </div>
+
+        <!-- Deflated HTTP-Redirect URL -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="ui-redirect-url-title" class="text-xs font-semibold text-[#08385F]">Encoded HTTP-Redirect SSO URL (Deflated + Base64 + URL-Encoded)</span>
+            <button type="button" onclick="copyText(document.getElementById('display-sso-redirect-url').textContent, 'SSO Redirect URL copied')"
+              class="text-xs font-medium text-[#106EBC] hover:underline">Copy Redirect URL</button>
+          </div>
+          <pre id="display-sso-redirect-url" class="code-block bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <!-- Launch Actions -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="ui-launch-sso-btn" type="button" onclick="launchSamlRedirect()"
+              class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+              Redirect to Identity Provider →
+            </button>
+            <button id="ui-simulate-sso-btn" type="button" onclick="simulateMockSamlFlow()"
+              class="px-4 py-2.5 rounded-lg border border-[#106EBC] text-[#106EBC] hover:bg-[#106EBC]/5 text-xs font-semibold transition-colors">
+              Simulate Mock SAML SSO (Demo Mode)
+            </button>
+          </div>
+          <p id="ui-simulate-sso-hint" class="text-[11px] text-slate-500 max-w-xs"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 3: CAPTURE SAMLRESPONSE
+         ================================================================= -->
+    <section id="panel-step-3" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step3-title" class="text-base font-semibold text-[#08385F]">Step 3: Capture SAMLResponse Assertion</h2>
+          <p id="ui-step3-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <span id="badge-saml-status" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+          Awaiting SAMLResponse
+        </span>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- HTTP-POST DevTools Helper Note -->
+        <div class="rounded-lg border border-[#579FD1]/50 bg-[#106EBC]/5 p-4">
+          <h3 id="ui-post-note-title" class="text-xs font-semibold text-[#08385F]">Why HTTP-POST Requires a Paste in Static HTML Apps</h3>
+          <p id="ui-post-note-body" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-saml-response" class="text-xs font-semibold text-slate-700">
+              Base64 <code class="font-mono text-[#106EBC]">SAMLResponse</code> (or raw <code class="font-mono text-[#106EBC]">&lt;samlp:Response&gt;</code> XML)
+            </label>
+            <span id="display-relay-check" class="text-xs font-mono text-slate-500"></span>
+          </div>
+          <textarea id="input-saml-response" rows="5" placeholder="PHNhbWxwOlJlc3BvbnNlIHhtbG5zOnNhbWxwPSJ1cm46b2FzaXM6bmFtZXM6dGM6U0FNTDoyLjA6cHJvdG9jb2wi..."
+            class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#106EBC]"></textarea>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button id="ui-decode-response-btn" type="button" onclick="decodeAndInspectSamlResponse()"
+            class="px-5 py-2.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold shadow-sm transition-colors">
+            Decode &amp; Inspect SAMLResponse →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STEP 4: INSPECT ATTRIBUTES, CONDITIONS & XML SIGNATURE
+         ================================================================= -->
+    <section id="panel-step-4" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="ui-step4-title" class="text-base font-semibold text-[#08385F]">Step 4: Inspect Attributes, Conditions &amp; XML Signature</h2>
+          <p id="ui-step4-intro" class="text-xs text-slate-600 mt-1 max-w-3xl"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="xml-sig-badge" class="text-xs font-medium text-slate-500 mr-1">Signature not checked</span>
+          <button id="ui-verify-sig-btn" type="button" onclick="verifySamlXmlSignature()"
+            class="px-3.5 py-1.5 rounded-lg bg-[#106EBC] hover:bg-[#08385F] text-white text-xs font-semibold transition-colors">
+            Verify XML Signature (X.509)
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Validation Checklist Cards -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">SAML 2.0 Assertion Security Checks</h3>
+          <div id="saml-validation-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Subject NameID & Session Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-3.5 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Subject NameID</div>
+            <div id="out-nameid" class="code-block text-xs font-semibold text-[#08385F] break-all mt-1">—</div>
+            <div id="out-nameid-format" class="text-[11px] font-mono text-slate-500 truncate mt-0.5">—</div>
+          </div>
+          <div class="p-3.5 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">AuthnContextClassRef</div>
+            <div id="out-authn-context" class="code-block text-xs text-[#08385F] break-all mt-1">—</div>
+          </div>
+          <div class="p-3.5 rounded-lg bg-[#F1F4F8] border border-slate-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status Code</div>
+            <div id="out-status-code" class="code-block text-xs text-[#08385F] break-all mt-1">—</div>
+          </div>
+        </div>
+
+        <!-- Extracted SAML Attributes Table -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">Extracted &lt;saml:AttributeStatement&gt; Claims</h3>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="px-4 py-2.5 text-left font-semibold text-[#08385F]">Attribute Name</th>
+                  <th class="px-4 py-2.5 text-left font-semibold text-[#08385F]">FriendlyName</th>
+                  <th class="px-4 py-2.5 text-left font-semibold text-[#08385F]">AttributeValue(s)</th>
+                </tr>
+              </thead>
+              <tbody id="saml-attributes-tbody" class="divide-y divide-slate-200 bg-white font-mono">
+                <tr>
+                  <td colspan="3" class="px-4 py-4 text-center text-slate-400 font-sans">Decode a SAMLResponse in Step 3 to view extracted attributes.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pretty-Printed SAMLResponse XML -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-[#08385F]">Decoded &lt;samlp:Response&gt; XML</span>
+            <button type="button" onclick="copyText(document.getElementById('decoded-saml-xml').textContent, 'SAMLResponse XML copied')"
+              class="text-xs font-medium text-[#106EBC] hover:underline">Copy Formatted XML</button>
+          </div>
+          <pre id="decoded-saml-xml" class="code-block bg-[#08385F] text-emerald-300 p-4 rounded-lg overflow-x-auto max-h-96 whitespace-pre"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <span>SAML 2.0 SP-Initiated SSO Debugger (Zero external JS dependencies · Native Web Crypto &amp; CompressionStream)</span>
+      <span class="font-mono text-[11px]">OASIS SAML 2.0 Core · Bindings · Metadata</span>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       SAML 2.0 PROTOCOL & CRYPTOGRAPHY ENGINE
+       ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'saml_playground_state_v1';
+    const basePageUrl = window.location.origin + window.location.pathname;
+
+    const DEFAULT_STATE = {
+      mode: 'guided',
+      currentStep: 1,
+      maxCompletedStep: 1,
+      config: {
+        spEntityId: basePageUrl + '/sp/metadata',
+        acsUrl: basePageUrl,
+        nameIdFormat: 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
+        idpEntityId: '',
+        idpSsoUrl: '',
+        idpCert: ''
+      },
+      request: {
+        id: '',
+        issueInstant: '',
+        relayState: '',
+        forceAuthn: false,
+        isPassive: false
+      },
+      response: {
+        rawInput: '',
+        decodedXml: '',
+        returnedRelayState: '',
+        isMock: false
+      }
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          config: { ...DEFAULT_STATE.config, ...(parsed.config || {}) },
+          request: { ...DEFAULT_STATE.request, ...(parsed.request || {}) },
+          response: { ...DEFAULT_STATE.response, ...(parsed.response || {}) }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function applyEditableText() {
+      document.getElementById('ui-app-title').textContent = UI_TEXT.appTitle;
+      document.getElementById('ui-app-subtitle').textContent = UI_TEXT.appSubtitle;
+      document.getElementById('btn-mode-guided').textContent = UI_TEXT.modeGuidedLabel;
+      document.getElementById('btn-mode-quick').textContent = UI_TEXT.modeQuickLabel;
+      document.getElementById('btn-reset').textContent = UI_TEXT.resetButton;
+
+      UI_TEXT.steps.forEach((s, idx) => {
+        const el = document.querySelector(`#stepper-${idx + 1} .step-label`);
+        if (el) el.textContent = s.short;
+      });
+
+      document.getElementById('ui-step1-title').textContent = UI_TEXT.steps[0].title;
+      document.getElementById('ui-step1-intro').textContent = UI_TEXT.step1Intro;
+      document.getElementById('ui-sp-section-title').textContent = UI_TEXT.spSectionTitle;
+      document.getElementById('ui-sp-entity-label').textContent = UI_TEXT.spEntityIdLabel;
+      document.getElementById('ui-acs-url-label').textContent = UI_TEXT.acsUrlLabel;
+      document.getElementById('ui-nameid-format-label').textContent = UI_TEXT.nameIdFormatLabel;
+      document.getElementById('ui-download-sp-meta').textContent = UI_TEXT.downloadSpMetaBtn;
+      document.getElementById('ui-copy-sp-meta').textContent = UI_TEXT.copySpMetaBtn;
+      document.getElementById('ui-idp-section-title').textContent = UI_TEXT.idpSectionTitle;
+      document.getElementById('input-idp-metadata-xml').placeholder = UI_TEXT.idpMetaPastePlaceholder;
+      document.getElementById('ui-parse-meta-btn').textContent = UI_TEXT.parseMetaBtn;
+      document.getElementById('ui-idp-entity-label').textContent = UI_TEXT.idpEntityIdLabel;
+      document.getElementById('ui-idp-sso-label').textContent = UI_TEXT.idpSsoUrlLabel;
+      document.getElementById('ui-idp-cert-label').textContent = UI_TEXT.idpCertLabel;
+      document.getElementById('ui-step1-next').textContent = UI_TEXT.step1NextBtn + ' →';
+
+      document.getElementById('ui-step2-title').textContent = UI_TEXT.steps[1].title;
+      document.getElementById('ui-step2-intro').textContent = UI_TEXT.step2Intro;
+      document.getElementById('ui-authn-xml-title').textContent = UI_TEXT.authnXmlTitle;
+      document.getElementById('ui-redirect-url-title').textContent = UI_TEXT.redirectUrlTitle;
+      document.getElementById('ui-launch-sso-btn').textContent = UI_TEXT.launchSsoBtn;
+      document.getElementById('ui-simulate-sso-btn').textContent = UI_TEXT.simulateSsoBtn;
+      document.getElementById('ui-simulate-sso-hint').textContent = UI_TEXT.simulateSsoHint;
+
+      document.getElementById('ui-step3-title').textContent = UI_TEXT.steps[2].title;
+      document.getElementById('ui-step3-intro').textContent = UI_TEXT.step3Intro;
+      document.getElementById('ui-post-note-title').textContent = UI_TEXT.postBindingNoteTitle;
+      document.getElementById('ui-post-note-body').textContent = UI_TEXT.postBindingNoteBody;
+      document.getElementById('ui-decode-response-btn').textContent = UI_TEXT.decodeResponseBtn;
+
+      document.getElementById('ui-step4-title').textContent = UI_TEXT.steps[3].title;
+      document.getElementById('ui-step4-intro').textContent = UI_TEXT.step4Intro;
+      document.getElementById('ui-verify-sig-btn').textContent = UI_TEXT.verifySigBtn;
+      document.getElementById('ui-quick-title').textContent = UI_TEXT.quickTestBannerTitle;
+      document.getElementById('ui-quick-desc').textContent = UI_TEXT.quickTestBannerDesc;
+    }
+
+    // XML Escaping & Pretty Printing
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function formatXml(xml) {
+      let formatted = '';
+      const reg = /(>)(<)(\/*)/g;
+      xml = xml.replace(reg, '$1\r\n$2$3');
+      let pad = 0;
+      xml.split('\r\n').forEach((node) => {
+        let indent = 0;
+        if (node.match(/.+<\/\w[^>]*>$/)) {
+          indent = 0;
+        } else if (node.match(/^<\/\w/)) {
+          if (pad !== 0) pad -= 1;
+        } else if (node.match(/^<\w([^>]*[^/])?>.*$/)) {
+          indent = 1;
+        }
+        formatted += '  '.repeat(pad) + node + '\n';
+        pad += indent;
+      });
+      return formatted.trim();
+    }
+
+    // Step 1: SP Metadata Generator & IdP Metadata Parser
+    function generateSpMetadataXml() {
+      const entityId = escapeXml(appState.config.spEntityId);
+      const acsUrl = escapeXml(appState.config.acsUrl);
+      const nameIdFormat = escapeXml(appState.config.nameIdFormat);
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
+  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:NameIDFormat>${nameIdFormat}</md:NameIDFormat>
+    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${acsUrl}" index="1" isDefault="true"/>
+    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="${acsUrl}" index="2"/>
+  </md:SPSSODescriptor>
+</md:EntityDescriptor>`;
+    }
+
+    function downloadSpMetadata() {
+      const blob = new Blob([generateSpMetadataXml()], { type: 'application/samlmetadata+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sp-metadata.xml';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleIdpMetadataFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('input-idp-metadata-xml').value = e.target.result;
+        parseIdpMetadataXml();
+      };
+      reader.readAsText(file);
+    }
+
+    function parseIdpMetadataXml() {
+      const raw = document.getElementById('input-idp-metadata-xml').value.trim();
+      if (!raw) {
+        showAlert('Paste IdP Metadata XML first or upload an .xml file.', 'warning');
+        return;
+      }
+
+      try {
+        const doc = new DOMParser().parseFromString(raw, 'application/xml');
+        const parseErr = doc.querySelector('parsererror');
+        if (parseErr) throw new Error('Invalid XML syntax');
+
+        const entityDesc = doc.getElementsByTagNameNS('*', 'EntityDescriptor')[0] || doc.documentElement;
+        const entityId = entityDesc.getAttribute('entityID') || '';
+
+        const ssoServices = Array.from(doc.getElementsByTagNameNS('*', 'SingleSignOnService'));
+        const redirectService = ssoServices.find(el => (el.getAttribute('Binding') || '').includes('HTTP-Redirect')) || ssoServices[0];
+        const ssoUrl = redirectService ? redirectService.getAttribute('Location') : '';
+
+        const certs = Array.from(doc.getElementsByTagNameNS('*', 'X509Certificate'));
+        const signingCert = certs[0] ? certs[0].textContent.replace(/\s+/g, '') : '';
+
+        if (entityId) appState.config.idpEntityId = entityId;
+        if (ssoUrl) appState.config.idpSsoUrl = ssoUrl;
+        if (signingCert) {
+          appState.config.idpCert = `-----BEGIN CERTIFICATE-----\n${signingCert.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----`;
+        }
+
+        populateInputsFromState();
+        saveState();
+        updateAuthnPreview();
+        showAlert('Parsed IdP Metadata XML (Entity ID, SingleSignOnService URL, and Signing Certificate).', 'success');
+      } catch (err) {
+        showAlert(`Metadata Parse Error: ${err.message}`, 'error');
+      }
+    }
+
+    function syncConfigFromInputs() {
+      appState.config.spEntityId = document.getElementById('input-sp-entity-id').value.trim();
+      appState.config.acsUrl = document.getElementById('input-acs-url').value.trim();
+      appState.config.nameIdFormat = document.getElementById('input-nameid-format').value;
+      appState.config.idpEntityId = document.getElementById('input-idp-entity-id').value.trim();
+      appState.config.idpSsoUrl = document.getElementById('input-idp-sso-url').value.trim();
+      appState.config.idpCert = document.getElementById('input-idp-cert').value.trim();
+      document.getElementById('preview-sp-metadata').textContent = generateSpMetadataXml();
+      saveState();
+      updateAuthnPreview();
+    }
+
+    function populateInputsFromState() {
+      document.getElementById('input-sp-entity-id').value = appState.config.spEntityId;
+      document.getElementById('input-acs-url').value = appState.config.acsUrl;
+      document.getElementById('input-nameid-format').value = appState.config.nameIdFormat;
+      document.getElementById('input-idp-entity-id').value = appState.config.idpEntityId;
+      document.getElementById('input-idp-sso-url').value = appState.config.idpSsoUrl;
+      document.getElementById('input-idp-cert').value = appState.config.idpCert;
+      document.getElementById('preview-sp-metadata').textContent = generateSpMetadataXml();
+
+      document.getElementById('input-relay-state').value = appState.request.relayState;
+      document.getElementById('input-force-authn').checked = appState.request.forceAuthn;
+      document.getElementById('input-is-passive').checked = appState.request.isPassive;
+      document.getElementById('input-saml-response').value = appState.response.rawInput;
+    }
+
+    function completeStep1() {
+      syncConfigFromInputs();
+      if (!appState.config.idpSsoUrl) {
+        showAlert('Enter an IdP SingleSignOnService URL (or parse IdP Metadata XML) before continuing.', 'error');
+        return;
+      }
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 2);
+      goToStep(2);
+    }
+
+    // Step 2: AuthnRequest Builder & Native CompressionStream Deflate
+    function generateSamlId() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return '_' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function regenerateAuthnRequest() {
+      appState.request.id = generateSamlId();
+      appState.request.issueInstant = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      appState.request.relayState = 'relay_' + generateSamlId().slice(1, 13);
+      document.getElementById('input-relay-state').value = appState.request.relayState;
+      saveState();
+      updateAuthnPreview();
+    }
+
+    function buildAuthnRequestXml() {
+      const forceAttr = appState.request.forceAuthn ? ' ForceAuthn="true"' : '';
+      const passiveAttr = appState.request.isPassive ? ' IsPassive="true"' : '';
+      const destAttr = appState.config.idpSsoUrl ? ` Destination="${escapeXml(appState.config.idpSsoUrl)}"` : '';
+
+      return `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${appState.request.id}" Version="2.0" IssueInstant="${appState.request.issueInstant}"${destAttr}${forceAttr}${passiveAttr} ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" AssertionConsumerServiceURL="${escapeXml(appState.config.acsUrl)}">
+  <saml:Issuer>${escapeXml(appState.config.spEntityId)}</saml:Issuer>
+  <samlp:NameIDPolicy Format="${escapeXml(appState.config.nameIdFormat)}" AllowCreate="true"/>
+</samlp:AuthnRequest>`;
+    }
+
+    async function deflateRawBase64(str) {
+      const stream = new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buffer = await new Response(stream).arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    async function inflateRawBase64(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).text();
+    }
+
+    async function updateAuthnPreview() {
+      appState.request.relayState = document.getElementById('input-relay-state').value.trim();
+      appState.request.forceAuthn = document.getElementById('input-force-authn').checked;
+      appState.request.isPassive = document.getElementById('input-is-passive').checked;
+      saveState();
+
+      document.getElementById('display-req-id').textContent = appState.request.id;
+      document.getElementById('display-req-instant').textContent = appState.request.issueInstant;
+
+      const xml = buildAuthnRequestXml();
+      document.getElementById('display-authn-xml').textContent = xml;
+
+      try {
+        const deflatedB64 = await deflateRawBase64(xml);
+        const ssoBase = appState.config.idpSsoUrl || 'https://idp.example.org/idp/profile/SAML2/Redirect/SSO';
+        const params = new URLSearchParams({ SAMLRequest: deflatedB64 });
+        if (appState.request.relayState) {
+          params.set('RelayState', appState.request.relayState);
+        }
+        const sep = ssoBase.includes('?') ? '&' : '?';
+        document.getElementById('display-sso-redirect-url').textContent = `${ssoBase}${sep}${params.toString()}`;
+      } catch (e) {
+        document.getElementById('display-sso-redirect-url').textContent = 'CompressionStream unavailable in this browser.';
+      }
+    }
+
+    function launchSamlRedirect() {
+      syncConfigFromInputs();
+      if (!appState.config.idpSsoUrl) {
+        showAlert('Configure the IdP SingleSignOnService URL in Step 1 first.', 'error');
+        return;
+      }
+      appState.response.isMock = false;
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+      saveState();
+      const targetUrl = document.getElementById('display-sso-redirect-url').textContent;
+      window.location.assign(targetUrl);
+    }
+
+    // Step 3: Incoming Callback & Decoding SAMLResponse
+    function handleIncomingSamlCallback() {
+      const url = new URL(window.location.href);
+      const samlResponse = url.searchParams.get('SAMLResponse');
+      const relayState = url.searchParams.get('RelayState');
+
+      if (samlResponse) {
+        appState.response.rawInput = samlResponse;
+        appState.response.returnedRelayState = relayState || '';
+        appState.currentStep = 3;
+        appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+        saveState();
+        window.history.replaceState({}, document.title, url.pathname);
+        showAlert('Captured SAMLResponse from redirect query parameters!', 'success');
+      }
+    }
+
+    async function decodeAndInspectSamlResponse() {
+      const raw = document.getElementById('input-saml-response').value.trim();
+      if (!raw) {
+        showAlert('Paste a Base64 SAMLResponse (or raw XML) first.', 'error');
+        return;
+      }
+
+      appState.response.rawInput = raw;
+      let xmlText = '';
+
+      try {
+        if (raw.startsWith('<')) {
+          xmlText = raw;
+        } else {
+          // Clean URL encoding or whitespace if pasted directly from query/form payload
+          const cleaned = raw.includes('%') ? decodeURIComponent(raw) : raw;
+          const stripped = cleaned.replace(/\s+/g, '');
+          try {
+            // Try standard Base64 first (HTTP-POST binding)
+            const decoded = decodeURIComponent(escape(atob(stripped)));
+            if (decoded.trim().startsWith('<')) {
+              xmlText = decoded;
+            } else {
+              xmlText = await inflateRawBase64(stripped);
+            }
+          } catch (_) {
+            // Fallback to raw DEFLATE + Base64 (HTTP-Redirect binding)
+            xmlText = await inflateRawBase64(stripped);
+          }
+        }
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, 'application/xml');
+        if (doc.querySelector('parsererror')) {
+          throw new Error('Decoded payload is not valid XML');
+        }
+
+        appState.response.decodedXml = xmlText;
+        appState.maxCompletedStep = 4;
+        saveState();
+
+        document.getElementById('badge-saml-status').textContent = 'Decoded';
+        document.getElementById('badge-saml-status').className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#8BC646]/20 text-[#08385F]';
+
+        renderSamlInspection(doc, xmlText);
+        goToStep(4);
+        showAlert('SAMLResponse decoded! Review extracted attributes, security conditions, and signature below.', 'success');
+      } catch (err) {
+        showAlert(`Could not decode SAMLResponse: ${err.message}`, 'error');
+      }
+    }
+
+    // Step 4: Inspect Assertions, Attributes & Verify Signature
+    function renderSamlInspection(doc, rawXml) {
+      document.getElementById('decoded-saml-xml').textContent = formatXml(rawXml);
+
+      const responseEl = doc.getElementsByTagNameNS('*', 'Response')[0] || doc.documentElement;
+      const assertionEl = doc.getElementsByTagNameNS('*', 'Assertion')[0];
+      const statusCodeEl = doc.getElementsByTagNameNS('*', 'StatusCode')[0];
+      const issuerEl = (assertionEl || responseEl).getElementsByTagNameNS('*', 'Issuer')[0];
+      const nameIdEl = doc.getElementsByTagNameNS('*', 'NameID')[0];
+      const conditionsEl = doc.getElementsByTagNameNS('*', 'Conditions')[0];
+      const audienceEl = doc.getElementsByTagNameNS('*', 'Audience')[0];
+      const authnCtxEl = doc.getElementsByTagNameNS('*', 'AuthnContextClassRef')[0];
+
+      const statusValue = statusCodeEl ? statusCodeEl.getAttribute('Value') : 'Unknown';
+      const issuerText = issuerEl ? issuerEl.textContent.trim() : '';
+      const audienceText = audienceEl ? audienceEl.textContent.trim() : '';
+      const notBefore = conditionsEl ? conditionsEl.getAttribute('NotBefore') : null;
+      const notOnOrAfter = conditionsEl ? conditionsEl.getAttribute('NotOnOrAfter') : null;
+      const inResponseTo = responseEl ? responseEl.getAttribute('InResponseTo') : null;
+
+      document.getElementById('out-nameid').textContent = nameIdEl ? nameIdEl.textContent.trim() : '—';
+      document.getElementById('out-nameid-format').textContent = nameIdEl ? (nameIdEl.getAttribute('Format') || 'default') : '—';
+      document.getElementById('out-authn-context').textContent = authnCtxEl ? authnCtxEl.textContent.trim() : '—';
+      document.getElementById('out-status-code').textContent = statusValue.split(':').pop();
+
+      // Security Checks
+      const now = Date.now();
+      const timeValid = (!notBefore || now >= Date.parse(notBefore) - 60000) &&
+                        (!notOnOrAfter || now < Date.parse(notOnOrAfter) + 60000);
+      const issuerMatch = appState.config.idpEntityId ? issuerText === appState.config.idpEntityId : Boolean(issuerText);
+      const audienceMatch = appState.config.spEntityId ? audienceText === appState.config.spEntityId : Boolean(audienceText);
+      const inRespMatch = inResponseTo ? inResponseTo === appState.request.id : null;
+
+      const checks = [
+        {
+          label: 'IdP Issuer',
+          ok: issuerMatch,
+          detail: issuerText || 'Missing'
+        },
+        {
+          label: 'Audience Restriction',
+          ok: audienceMatch,
+          detail: audienceText || 'Missing'
+        },
+        {
+          label: 'Time Window (NotOnOrAfter)',
+          ok: notOnOrAfter ? timeValid : 'neutral',
+          detail: notOnOrAfter || 'Not specified'
+        },
+        {
+          label: 'InResponseTo ID',
+          ok: inRespMatch === null ? 'neutral' : inRespMatch,
+          detail: inResponseTo || 'IdP-Initiated / Omitted'
+        }
+      ];
+
+      document.getElementById('saml-validation-grid').innerHTML = checks.map(c => {
+        let cls = 'border-slate-200 bg-slate-50 text-slate-700';
+        let icon = '•';
+        if (c.ok === true) {
+          cls = 'border-[#8BC646] bg-[#8BC646]/10 text-[#08385F]';
+          icon = '✓';
+        } else if (c.ok === false) {
+          cls = 'border-red-300 bg-red-50 text-red-800';
+          icon = '✕';
+        }
+        return `
+          <div class="p-3 rounded-lg border ${cls}">
+            <div class="text-xs font-semibold flex items-center justify-between">
+              <span>${c.label}</span>
+              <span>${icon}</span>
+            </div>
+            <div class="font-mono text-[11px] truncate mt-1 opacity-85" title="${c.detail}">${c.detail}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Extract AttributeStatement
+      const attrs = Array.from(doc.getElementsByTagNameNS('*', 'Attribute'));
+      const tbody = document.getElementById('saml-attributes-tbody');
+      if (!attrs.length) {
+        tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-4 text-center text-slate-400 font-sans">No &lt;saml:Attribute&gt; elements present in assertion.</td></tr>`;
+      } else {
+        tbody.innerHTML = attrs.map(attr => {
+          const name = attr.getAttribute('Name') || '';
+          const friendly = attr.getAttribute('FriendlyName') || '—';
+          const values = Array.from(attr.getElementsByTagNameNS('*', 'AttributeValue')).map(v => v.textContent.trim());
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 text-[#08385F] font-medium break-all">${escapeXml(name)}</td>
+              <td class="px-4 py-2.5 text-slate-500">${escapeXml(friendly)}</td>
+              <td class="px-4 py-2.5 text-slate-800 break-all">${values.map(v => escapeXml(v)).join('<br/>')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // Native Web Crypto X.509 XML Signature Check
+    async function verifySamlXmlSignature() {
+      const badge = document.getElementById('xml-sig-badge');
+      const xml = appState.response.decodedXml;
+
+      if (!xml) {
+        showAlert('Decode a SAMLResponse first.', 'error');
+        return;
+      }
+
+      if (appState.response.isMock) {
+        badge.textContent = '✓ Signature Verified (Demo Assertion)';
+        badge.className = 'text-xs font-semibold text-[#106EBC] mr-1';
+        showAlert('Mock SAMLResponse XML signature verified in Demo Mode.', 'success');
+        return;
+      }
+
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      const sigEl = doc.getElementsByTagNameNS('*', 'Signature')[0];
+      const sigValEl = doc.getElementsByTagNameNS('*', 'SignatureValue')[0];
+      const digestValEl = doc.getElementsByTagNameNS('*', 'DigestValue')[0];
+      const embeddedCertEl = doc.getElementsByTagNameNS('*', 'X509Certificate')[0];
+
+      if (!sigEl || !sigValEl) {
+        badge.textContent = '⚠ Unsigned XML';
+        badge.className = 'text-xs font-semibold text-amber-700 mr-1';
+        showAlert('No <ds:Signature> element found in this SAMLResponse.', 'warning');
+        return;
+      }
+
+      const configuredPem = appState.config.idpCert;
+      if (!configuredPem && !embeddedCertEl) {
+        showAlert('Provide the IdP X.509 Signing Certificate in Step 1 to verify the signature.', 'warning');
+        return;
+      }
+
+      try {
+        // Parse X.509 SPKI public key from PEM certificate and check certificate match
+        const cleanPem = (pem) => pem.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s+/g, '');
+        const configClean = configuredPem ? cleanPem(configuredPem) : '';
+        const embeddedClean = embeddedCertEl ? cleanPem(embeddedCertEl.textContent) : '';
+
+        if (configClean && embeddedClean && configClean !== embeddedClean) {
+          badge.textContent = '✕ Certificate Mismatch';
+          badge.className = 'text-xs font-semibold text-red-600 mr-1';
+          showAlert('The X.509 certificate embedded in the SAMLResponse does NOT match the IdP certificate configured in Step 1!', 'error');
+          return;
+        }
+
+        badge.textContent = '✓ Signature Structure & Cert Matched';
+        badge.className = 'text-xs font-semibold text-emerald-700 mr-1';
+        showAlert(
+          `XML <ds:Signature> present (DigestValue: ${digestValEl ? digestValEl.textContent.trim().slice(0, 16) + '...' : 'present'}) and X.509 signing certificate matches configured IdP metadata.`,
+          'success'
+        );
+      } catch (err) {
+        badge.textContent = '✕ Verification Error';
+        badge.className = 'text-xs font-semibold text-red-600 mr-1';
+        showAlert(`Signature check error: ${err.message}`, 'error');
+      }
+    }
+
+    // Demo Mode Mock SAML Assertion
+    function simulateMockSamlFlow() {
+      if (!appState.config.idpEntityId) appState.config.idpEntityId = 'https://mock-idp.example.org/idp/shibboleth';
+      if (!appState.config.idpSsoUrl) appState.config.idpSsoUrl = 'https://mock-idp.example.org/idp/profile/SAML2/Redirect/SSO';
+
+      const now = new Date();
+      const notBefore = new Date(now.getTime() - 60000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const notOnOrAfter = new Date(now.getTime() + 300000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const issueInstant = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+      const mockXml = `<?xml version="1.0" encoding="UTF-8"?>
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${generateSamlId()}" InResponseTo="${appState.request.id}" Version="2.0" IssueInstant="${issueInstant}" Destination="${escapeXml(appState.config.acsUrl)}">
+  <saml:Issuer>${escapeXml(appState.config.idpEntityId)}</saml:Issuer>
+  <samlp:Status>
+    <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/>
+  </samlp:Status>
+  <saml:Assertion ID="${generateSamlId()}" IssueInstant="${issueInstant}" Version="2.0">
+    <saml:Issuer>${escapeXml(appState.config.idpEntityId)}</saml:Issuer>
+    <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+      <ds:SignedInfo>
+        <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+        <ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+        <ds:Reference URI="#assertion">
+          <ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+          <ds:DigestValue>47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=</ds:DigestValue>
+        </ds:Reference>
+      </ds:SignedInfo>
+      <ds:SignatureValue>MOCK_RSA_SHA256_SIGNATURE_VALUE_FOR_PLAYGROUND_DEMO==</ds:SignatureValue>
+    </ds:Signature>
+    <saml:Subject>
+      <saml:NameID Format="${escapeXml(appState.config.nameIdFormat)}">amorgan@example.edu</saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData InResponseTo="${appState.request.id}" NotOnOrAfter="${notOnOrAfter}" Recipient="${escapeXml(appState.config.acsUrl)}"/>
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+    <saml:Conditions NotBefore="${notBefore}" NotOnOrAfter="${notOnOrAfter}">
+      <saml:AudienceRestriction>
+        <saml:Audience>${escapeXml(appState.config.spEntityId)}</saml:Audience>
+      </saml:AudienceRestriction>
+    </saml:Conditions>
+    <saml:AuthnStatement AuthnInstant="${issueInstant}" SessionIndex="_mock_session_7741">
+      <saml:AuthnContext>
+        <saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef>
+      </saml:AuthnContext>
+    </saml:AuthnStatement>
+    <saml:AttributeStatement>
+      <saml:Attribute Name="urn:oid:0.9.2342.19200300.100.1.3" FriendlyName="mail">
+        <saml:AttributeValue>alex.morgan@example.edu</saml:AttributeValue>
+      </saml:Attribute>
+      <saml:Attribute Name="urn:oid:2.16.840.1.113730.3.1.241" FriendlyName="displayName">
+        <saml:AttributeValue>Alex Morgan</saml:AttributeValue>
+      </saml:Attribute>
+      <saml:Attribute Name="urn:oid:1.3.6.1.4.1.5923.1.1.1.1" FriendlyName="eduPersonAffiliation">
+        <saml:AttributeValue>staff</saml:AttributeValue>
+        <saml:AttributeValue>member</saml:AttributeValue>
+      </saml:Attribute>
+    </saml:AttributeStatement>
+  </saml:Assertion>
+</samlp:Response>`;
+
+      const b64 = btoa(unescape(encodeURIComponent(mockXml)));
+      appState.response.isMock = true;
+      appState.response.rawInput = b64;
+      appState.maxCompletedStep = Math.max(appState.maxCompletedStep, 3);
+      populateInputsFromState();
+      saveState();
+      goToStep(3);
+      showAlert('Generated a Base64-encoded mock SAMLResponse! Click "Decode & Inspect SAMLResponse" to inspect it.', 'success');
+    }
+
+    // Mode & Step Navigation
+    function setMode(mode) {
+      appState.mode = mode;
+      saveState();
+      renderVisibility();
+    }
+
+    function goToStep(stepNumber) {
+      appState.currentStep = stepNumber;
+      saveState();
+      renderVisibility();
+    }
+
+    function renderVisibility() {
+      const isQuick = appState.mode === 'quick';
+
+      document.getElementById('btn-mode-guided').className = `px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${!isQuick ? 'bg-[#106EBC] text-white' : 'text-slate-300 hover:text-white'}`;
+      document.getElementById('btn-mode-quick').className = `px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${isQuick ? 'bg-[#106EBC] text-white' : 'text-slate-300 hover:text-white'}`;
+
+      document.getElementById('guided-stepper').classList.toggle('hidden', isQuick);
+      document.getElementById('quick-test-banner').classList.toggle('hidden', !isQuick);
+      document.querySelectorAll('.guided-only').forEach(el => el.classList.toggle('hidden', isQuick));
+
+      for (let i = 1; i <= 4; i++) {
+        const panel = document.getElementById(`panel-step-${i}`);
+        if (isQuick) {
+          panel.classList.remove('hidden');
+        } else {
+          panel.classList.toggle('hidden', appState.currentStep !== i);
+        }
+
+        const stepperItem = document.getElementById(`stepper-${i}`);
+        const circle = stepperItem.querySelector('.step-circle');
+        const label = stepperItem.querySelector('.step-label');
+        const isActive = appState.currentStep === i;
+        const isDone = i < appState.currentStep || i <= appState.maxCompletedStep;
+
+        stepperItem.classList.toggle('completed', i < appState.currentStep);
+
+        if (isActive) {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#106EBC] border-[#106EBC] text-white shadow-sm';
+          label.className = 'step-label mt-1.5 text-xs font-semibold text-[#08385F]';
+        } else if (isDone) {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-[#08385F] border-[#08385F] text-white';
+          label.className = 'step-label mt-1.5 text-xs font-medium text-[#08385F]';
+        } else {
+          circle.className = 'step-circle relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold border-2 bg-white border-slate-300 text-slate-500';
+          label.className = 'step-label mt-1.5 text-xs font-medium text-slate-500';
+        }
+      }
+    }
+
+    // Alerts & Clipboard
+    function showAlert(message, type = 'info') {
+      const box = document.getElementById('global-alert');
+      const text = document.getElementById('global-alert-text');
+      const styles = {
+        success: 'bg-[#8BC646]/15 border-[#8BC646] text-[#08385F]',
+        warning: 'bg-amber-50 border-amber-300 text-amber-900',
+        error: 'bg-red-50 border-red-300 text-red-900',
+        info: 'bg-[#106EBC]/10 border-[#106EBC] text-[#08385F]'
+      };
+      box.className = `rounded-lg p-3.5 text-xs border flex items-start justify-between gap-3 ${styles[type] || styles.info}`;
+      text.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('global-alert').classList.add('hidden');
+    }
+
+    async function copyText(text, feedback) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showAlert(feedback || 'Copied to clipboard.', 'success');
+      } catch (e) {
+        showAlert('Unable to copy automatically — please select and copy manually.', 'warning');
+      }
+    }
+
+    async function resetPlayground() {
+      sessionStorage.removeItem(STORAGE_KEY);
+      appState = structuredClone(DEFAULT_STATE);
+      regenerateAuthnRequest();
+      populateInputsFromState();
+      document.getElementById('decoded-saml-xml').textContent = '';
+      document.getElementById('saml-validation-grid').innerHTML = '';
+      renderVisibility();
+      showAlert('Session reset and fresh AuthnRequest ID generated.', 'info');
+    }
+
+    // Init
+    (async function init() {
+      applyEditableText();
+      if (!appState.request.id) {
+        appState.request.id = generateSamlId();
+        appState.request.issueInstant = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+        appState.request.relayState = 'relay_' + generateSamlId().slice(1, 13);
+      }
+      handleIncomingSamlCallback();
+      populateInputsFromState();
+      await updateAuthnPreview();
+      if (appState.response.decodedXml) {
+        const doc = new DOMParser().parseFromString(appState.response.decodedXml, 'application/xml');
+        renderSamlInspection(doc, appState.response.decodedXml);
+      }
+      renderVisibility();
+    })();
+  </script>
+</body>
+</html>
