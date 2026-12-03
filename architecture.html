@@ -704,15 +704,11 @@
           <div class="space-y-2">
             <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
               <input type="checkbox" id="proto-saml" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-              <span class="font-medium">SAML 2.0 Provider / Service</span>
+              <span class="font-medium">SAML Protocol</span>
             </label>
             <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
               <input type="checkbox" id="proto-cas" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-              <span class="font-medium">CAS Protocol Gateway</span>
-            </label>
-            <label class="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
-              <input type="checkbox" id="proto-incommon" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-              <span class="font-medium">InCommon / eduGAIN Metadata Sync</span>
+              <span class="font-medium">CAS Protocol</span>
             </label>
           </div>
         </div>
@@ -781,7 +777,7 @@
       'cirrus-bridge': {
         type: 'cirrus-bridge',
         title: 'Bridge',
-        subtitle: 'SAML, CAS & Federation Gateway',
+        subtitle: 'Authentication provider to InCommon/eduGAIN adapter.',
         scope: 'per-unit',
         icon: 'fa-bridge',
         protocols: { saml: true, cas: false, incommon: true },
@@ -790,10 +786,10 @@
       'cirrus-proxy': {
         type: 'cirrus-proxy',
         title: 'Proxy',
-        subtitle: 'Traffic Isolation & Central Gateway',
+        subtitle: 'Many-to-many authentication provider to application adapter.',
         scope: 'per-unit',
         icon: 'fa-sliders',
-        defaultNotes: 'Central proxy service (Priced Per Instance) to isolate authentication paths and transform attributes.'
+        defaultNotes: 'Cirrus Proxy supports SAML, CAS, and OIDC for adapting authentication providers to apps.'
       },
       'cirrus-gateway': {
         type: 'cirrus-gateway',
@@ -801,7 +797,7 @@
         subtitle: 'Social Identity Link',
         scope: 'org-wide',
         icon: 'fa-network-wired',
-        defaultNotes: 'Service bridging external public identity providers (Google, Microsoft, Apple) into enterprise apps.'
+        defaultNotes: 'Add-on bridging external public identity providers (Google, Microsoft, Apple) into enterprise apps via Cirrus Proxy.'
       },
       'cirrus-managed-id': {
         type: 'cirrus-managed-id',
@@ -809,7 +805,7 @@
         subtitle: 'Cloud User Directory & Profiles',
         scope: 'org-wide',
         icon: 'fa-users-gear',
-        defaultNotes: 'Priced Per Organization centralized directory for external, guest, and non-employee identity profiles.'
+        defaultNotes: 'Centralized directory for external, guest, and non-employee identity profiles.'
       },
       'cirrus-idworkflow': {
         type: 'cirrus-idworkflow',
@@ -817,7 +813,7 @@
         subtitle: 'Sponsored Guest Onboarding',
         scope: 'org-wide',
         icon: 'fa-diagram-project',
-        defaultNotes: 'Priced Per Organization automated lifecycle workflow for guest invitations and account registration.'
+        defaultNotes: 'Automated lifecycle workflow for guest invitations and account registration.'
       },
       'cirrus-idadmin': {
         type: 'cirrus-idadmin',
@@ -825,23 +821,23 @@
         subtitle: 'Identity Admin Console',
         scope: 'org-wide',
         icon: 'fa-user-shield',
-        defaultNotes: 'Priced Per Organization admin console for managing guest accounts, sponsors, and permissions.'
+        defaultNotes: 'Admin console for managing guest accounts, attribute collections, and permissions.'
       },
       'cirrus-api': {
         type: 'cirrus-api',
         title: 'Identities API',
-        subtitle: 'REST Provisioning Engine',
+        subtitle: 'Managed Identities Provisioning Engine',
         scope: 'org-wide',
         icon: 'fa-code',
-        defaultNotes: 'Priced Per Organization RESTful API for programmatically managing identity objects and roles.'
+        defaultNotes: 'REST API for programmatically managing identity objects.'
       },
       'cirrus-mfa': {
         type: 'cirrus-mfa',
         title: 'One-Time Code MFA',
-        subtitle: 'Verification Passcode Step',
+        subtitle: 'Verification Step',
         scope: 'org-wide',
         icon: 'fa-key',
-        defaultNotes: 'Priced Per Organization MFA step enforcing one-time passcode via email/SMS for step-up security.'
+        defaultNotes: 'MFA enforcing one-time passcode via email for step-up security.'
       },
       'cirrus-logs': {
         type: 'cirrus-logs',
@@ -849,7 +845,7 @@
         subtitle: 'Log API / Audit Streaming',
         scope: 'org-wide',
         icon: 'fa-list-check',
-        defaultNotes: 'Priced Per Organization Log API streaming real-time identity authentication logs to customer SIEM platforms.'
+        defaultNotes: 'Streaming real-time identity authentication logs to customer SIEM platforms.'
       },
       'cirrus-branded': {
         type: 'cirrus-branded',
