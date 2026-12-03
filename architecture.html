@@ -777,7 +777,7 @@
       'cirrus-bridge': {
         type: 'cirrus-bridge',
         title: 'Bridge',
-        subtitle: 'Authentication provider to InCommon/eduGAIN adapter.',
+        subtitle: 'InCommon & eduGAIN Adapter',
         scope: 'per-unit',
         icon: 'fa-bridge',
         protocols: { saml: true, cas: false, incommon: true },
@@ -786,7 +786,7 @@
       'cirrus-proxy': {
         type: 'cirrus-proxy',
         title: 'Proxy',
-        subtitle: 'Many-to-many authentication provider to application adapter.',
+        subtitle: 'Universal Identity Adapter',
         scope: 'per-unit',
         icon: 'fa-sliders',
         defaultNotes: 'Cirrus Proxy supports SAML, CAS, and OIDC for adapting authentication providers to apps.'
@@ -802,18 +802,18 @@
       'cirrus-managed-id': {
         type: 'cirrus-managed-id',
         title: 'Managed Identities',
-        subtitle: 'Cloud User Directory & Profiles',
+        subtitle: 'Cloud Directory &amp; Credential Linking',
         scope: 'org-wide',
         icon: 'fa-users-gear',
-        defaultNotes: 'Centralized directory for external, guest, and non-employee identity profiles.'
+        defaultNotes: 'Cloud directory &amp; credential linking environment for your external users.'
       },
       'cirrus-idworkflow': {
         type: 'cirrus-idworkflow',
         title: 'IDWorkflow',
-        subtitle: 'Sponsored Guest Onboarding',
+        subtitle: 'Custom Authentication Interstitial Interfaces',
         scope: 'org-wide',
         icon: 'fa-diagram-project',
-        defaultNotes: 'Automated lifecycle workflow for guest invitations and account registration.'
+        defaultNotes: 'Build customized user interfaces for content presented during authentication process with informational and redirect flows.'
       },
       'cirrus-idadmin': {
         type: 'cirrus-idadmin',
@@ -826,7 +826,7 @@
       'cirrus-api': {
         type: 'cirrus-api',
         title: 'Identities API',
-        subtitle: 'Managed Identities Provisioning Engine',
+        subtitle: 'Managed Identities Provisioning',
         scope: 'org-wide',
         icon: 'fa-code',
         defaultNotes: 'REST API for programmatically managing identity objects.'
@@ -850,10 +850,10 @@
       'cirrus-branded': {
         type: 'cirrus-branded',
         title: 'OrgBrandedID',
-        subtitle: 'Custom Branded Portal',
+        subtitle: 'Branded Institutional Login',
         scope: 'org-wide',
         icon: 'fa-id-card-clip',
-        defaultNotes: 'Priced Per Organization service delivering fully organization-branded login experiences for guests.'
+        defaultNotes: 'Service delivering fully organization-branded login experiences for guests.'
       },
       'cust-auth': {
         type: 'cust-auth',
@@ -2292,7 +2292,6 @@
         protoSection.classList.remove('hidden');
         document.getElementById('proto-saml').checked = !!node.protocols.saml;
         document.getElementById('proto-cas').checked = !!node.protocols.cas;
-        document.getElementById('proto-incommon').checked = !!node.protocols.incommon;
       } else {
         protoSection.classList.add('hidden');
       }
