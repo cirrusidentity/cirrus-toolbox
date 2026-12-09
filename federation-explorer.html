@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Federation Metadata Explorer</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            'cirrus-blue': '#106EBC',
+            'cirrus-secondary': '#579FD1',
+            'cirrus-dark': '#08385F',
+            'cirrus-bg': '#F1F4F8',
+            'cirrus-ink': '#404040',
+            'cirrus-green': '#8BC646'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --cirrus-blue: #106EBC;
+      --cirrus-secondary: #579FD1;
+      --cirrus-dark: #08385F;
+      --cirrus-bg: #F1F4F8;
+      --cirrus-ink: #404040;
+      --cirrus-green: #8BC646;
+      --cirrus-border: #DCE3EC;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--cirrus-ink);
+      background-color: var(--cirrus-bg);
+    }
+
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    :focus-visible {
+      outline: 3px solid #106EBC;
+      outline-offset: 2px;
+    }
+
+    .drawer-panel {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F1F4F8] text-[#404040] antialiased selection:bg-[#106EBC] selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-20 bg-white border-b border-[#DCE3EC] shadow-xs">
+    <div class="max-w-[80rem] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+          <div class="flex items-center gap-3.5">
+            <svg viewBox="0 0 100 100" width="36" height="36" preserveAspectRatio="xMidYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cirrus Identity Logo" style="aspect-ratio: 1 / 1; flex-shrink: 0;" class="w-9 h-9 shrink-0 block">
+              <path d="M 94.2 32 A 48 48 0 1 0 94.2 68 A 2.6 2.6 0 0 0 91.9 64.5 L 74.5 64.5 C 70.5 64.5, 68.5 62.8, 67 60.2 C 66.3 59, 65.9 58.5, 65.3 58.5 A 17.5 17.5 0 1 1 65.3 41.5 C 65.9 41.5, 66.3 41, 67 39.8 C 68.5 37.2, 70.5 35.5, 74.5 35.5 L 91.9 35.5 A 2.6 2.6 0 0 0 94.2 32 Z" fill="#0e6eb8"/>
+            </svg>
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-xl tracking-tight text-slate-900">Cirrus Identity</span>
+              <span class="text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-lg">
+                Federation Explorer
+              </span>
+            </div>
+          </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button type="button" id="openFeedsModalBtn" class="min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#F1F4F8] text-[#08385F] border border-[#DCE3EC] transition-colors inline-flex items-center gap-2">
+          <svg class="w-4 h-4 text-[#106EBC]" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span>Configure Feeds</span>
+        </button>
+
+        <button type="button" id="refreshAllBtn" class="min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold bg-[#106EBC] hover:bg-[#08385F] text-white transition-colors inline-flex items-center gap-2">
+          <svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Refresh All</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sync Progress Banner -->
+    <div id="syncProgressBanner" role="region" aria-live="polite" aria-label="Metadata Sync Progress" class="hidden bg-[#08385F] text-white border-t border-[#106EBC]/40 px-4 sm:px-6 py-2.5">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#8BC646] animate-pulse shrink-0" aria-hidden="true"></span>
+          <span id="syncProgressTitle" class="font-bold truncate">Synchronizing Metadata Feeds...</span>
+          <span id="syncProgressDetail" class="text-white/80 font-mono truncate">Initializing</span>
+        </div>
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="syncProgressBarWrapper" class="w-40 sm:w-56 h-2 bg-white/20 rounded-full overflow-hidden">
+            <div id="syncProgressBarFill" class="h-full bg-[#8BC646] transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <span id="syncProgressPct" class="font-mono font-bold w-10 text-right">0%</span>
+          <button type="button" id="abortSyncBtn" class="px-2.5 py-1 rounded-md bg-white/15 hover:bg-red-600 text-white font-bold transition-colors">
+            Abort
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Entities Directory -->
+  <main id="main-content" class="flex-1 max-w-[80rem] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+
+    <!-- Search & Facet Filter Card -->
+    <div class="bg-white rounded-xl border border-[#DCE3EC] p-4 shadow-xs space-y-3.5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Search Input -->
+        <div class="lg:col-span-6">
+          <label for="entitySearchInput" class="block text-xs font-bold text-[#08385F] mb-1.5">Search Entities</label>
+          <div class="relative">
+            <svg class="w-4 h-4 text-[#596778] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+            </svg>
+            <input id="entitySearchInput" type="search" autocomplete="off" placeholder="Filter by organization name, entityID, or domain scope..." class="w-full h-[42px] pl-10 pr-2.5 py-2 rounded-xl border border-[#DCE3EC] bg-[#F1F4F8]/50 focus:bg-white text-sm text-[#08385F] placeholder-[#596778]" />
+            <kbd id="searchShortcutHint" class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono font-semibold text-[#596778] bg-white border border-[#DCE3EC] rounded absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">/</kbd>
+          </div>
+        </div>
+
+        <!-- Facet Dropdowns -->
+        <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="filterFederation" class="block text-xs font-bold text-[#08385F] mb-1.5">Federation</label>
+            <select id="filterFederation" class="w-full h-[42px] px-3 py-2 rounded-xl border border-[#DCE3EC] bg-white text-xs font-semibold text-[#08385F]">
+              <option value="all">All Enabled Feeds</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterRole" class="block text-xs font-bold text-[#08385F] mb-1.5">Entity Role</label>
+            <select id="filterRole" class="w-full h-[42px] px-3 py-2 rounded-xl border border-[#DCE3EC] bg-white text-xs font-semibold text-[#08385F]">
+              <option value="all">All Roles</option>
+              <option value="idp">Identity Provider (IdP)</option>
+              <option value="sp">Service Provider (SP)</option>
+              <option value="dual">Dual Role (IdP + SP)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterCategory" class="block text-xs font-bold text-[#08385F] mb-1.5">Entity Category</label>
+            <select id="filterCategory" class="w-full h-[42px] px-3 py-2 rounded-xl border border-[#DCE3EC] bg-white text-xs font-semibold text-[#08385F]">
+              <option value="all">All Categories</option>
+              <option value="rs">Research &amp; Scholarship</option>
+              <option value="coco">Data Protection CoCo</option>
+              <option value="sirtfi">SIRTFI Certified</option>
+              <option value="anon">Anonymous / Pseudonymous</option>
+              <option value="personalized">Personalized Access</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Filter Chips -->
+      <div id="activeFilterChipsRow" class="hidden pt-2.5 border-t border-[#DCE3EC]/70 text-xs">
+        <div id="activeFilterChips" class="flex flex-wrap items-center gap-2 min-h-[26px]"></div>
+      </div>
+    </div>
+
+    <!-- Entities Table Card -->
+    <div class="bg-white rounded-xl border border-[#DCE3EC] shadow-xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#F1F4F8] border-b border-[#DCE3EC] text-[11px] font-bold text-[#08385F]">
+              <th scope="col" aria-sort="ascending" class="py-3.5 px-4">
+                <button type="button" data-sort="name" class="sort-btn inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-[#106EBC] min-h-[28px]">
+                  <span>Entity &amp; Organization</span>
+                  <span class="sort-indicator text-[#106EBC]" data-col="name" aria-hidden="true">↑</span>
+                </button>
+              </th>
+              <th scope="col" aria-sort="none" class="py-3.5 px-3 w-32">
+                <button type="button" data-sort="role" class="sort-btn inline-flex items-center gap-1.5 uppercase tracking-wider hover:text-[#106EBC] min-h-[28px]">
+                  <span>Role</span>
+                  <span class="sort-indicator text-[#596778]" data-col="role" aria-hidden="true">↕</span>
+                </button>
+              </th>
+              <th scope="col" class="py-3.5 px-3 hidden lg:table-cell uppercase tracking-wider">Entity Categories &amp; Trust</th>
+              <th scope="col" class="py-3.5 px-4 text-right w-28 uppercase tracking-wider">Details</th>
+            </tr>
+          </thead>
+          <tbody id="entitiesTableBody" class="divide-y divide-[#DCE3EC] text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyEntitiesState" class="hidden py-14 px-4 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-[#F1F4F8] text-[#106EBC] flex items-center justify-center mx-auto" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+          </svg>
+        </div>
+        <h2 class="text-base font-bold text-[#08385F]">No matching SAML entities found</h2>
+        <p class="text-xs text-[#404040] max-w-md mx-auto">Try clearing active filters or enabling additional federation feeds in Configure Feeds.</p>
+        <div class="flex items-center justify-center gap-2 pt-1">
+          <button type="button" id="resetFiltersEmptyBtn" class="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-[#106EBC] text-white hover:bg-[#08385F] transition-colors">
+            Reset Filters
+          </button>
+          <button type="button" id="openFeedsFromEmptyBtn" class="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-white border border-[#DCE3EC] text-[#08385F] hover:bg-[#F1F4F8] transition-colors">
+            Configure Feeds
+          </button>
+        </div>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div class="bg-[#F1F4F8]/70 border-t border-[#DCE3EC] px-4 py-3 flex items-center justify-end gap-1.5 text-xs">
+        <button type="button" id="firstPageBtn" aria-label="First page" class="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE3EC] font-bold text-[#08385F] hover:bg-[#EBF4FC]">«</button>
+        <button type="button" id="prevPageBtn" aria-label="Previous page" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#DCE3EC] font-bold text-[#08385F] hover:bg-[#EBF4FC]">Prev</button>
+        <span id="pageIndicator" class="px-3 font-bold text-[#08385F]">Page 1 of 1</span>
+        <button type="button" id="nextPageBtn" aria-label="Next page" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#DCE3EC] font-bold text-[#08385F] hover:bg-[#EBF4FC]">Next</button>
+        <button type="button" id="lastPageBtn" aria-label="Last page" class="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE3EC] font-bold text-[#08385F] hover:bg-[#EBF4FC]">»</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Slide-Over Entity Inspector Drawer -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-[#08385F]/45 hidden" aria-hidden="true"></div>
+  <aside id="entityDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerEntityTitle" class="drawer-panel fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-white shadow-2xl border-l border-[#DCE3EC] flex flex-col translate-x-full hidden">
+    <div class="px-5 py-4 bg-[#08385F] text-white flex items-start justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5" id="drawerBadgesRow"></div>
+        <h2 id="drawerEntityTitle" class="text-base sm:text-lg font-bold leading-snug break-words">Entity Details</h2>
+        <div class="flex items-center gap-2 mt-1.5">
+          <code id="drawerEntityId" class="text-xs text-white/85 break-all"></code>
+          <button type="button" id="copyEntityIdBtn" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold text-white shrink-0">
+            Copy ID
+          </button>
+        </div>
+      </div>
+      <button type="button" id="closeDrawerBtn" aria-label="Close Entity Inspector" class="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0">
+        <svg class="w-5 h-5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div role="tablist" aria-label="Entity Metadata Sections" class="px-5 bg-[#F1F4F8] border-b border-[#DCE3EC] flex items-center gap-5 overflow-x-auto shrink-0 text-xs font-medium">
+      <button type="button" role="tab" aria-selected="true" data-dtab="overview" class="drawer-tab min-h-[42px] px-1 py-2.5 border-b-2 border-[#106EBC] text-[#08385F] font-bold whitespace-nowrap">Overview &amp; MDUI</button>
+      <button type="button" role="tab" aria-selected="false" data-dtab="endpoints" class="drawer-tab min-h-[42px] px-1 py-2.5 border-b-2 border-transparent text-[#404040] hover:text-[#08385F] whitespace-nowrap">Endpoints &amp; Certificates</button>
+      <button type="button" role="tab" aria-selected="false" data-dtab="compliance" class="drawer-tab min-h-[42px] px-1 py-2.5 border-b-2 border-transparent text-[#404040] hover:text-[#08385F] whitespace-nowrap">Categories &amp; Assurance</button>
+      <button type="button" role="tab" aria-selected="false" data-dtab="contacts" class="drawer-tab min-h-[42px] px-1 py-2.5 border-b-2 border-transparent text-[#404040] hover:text-[#08385F] whitespace-nowrap">Contacts &amp; Feeds</button>
+    </div>
+
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-sm"></div>
+  </aside>
+
+  <!-- Clean, Spacious Metadata Feeds Configuration Modal -->
+  <div id="feedsModalBackdrop" class="fixed inset-0 z-40 bg-[#08385F]/50 hidden" aria-hidden="true"></div>
+  <div id="feedsModal" role="dialog" aria-modal="true" aria-labelledby="feedsModalTitle" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-[#DCE3EC] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-[#08385F] text-white flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="feedsModalTitle" class="text-base font-bold">Configure Metadata Feeds</h2>
+          <p class="text-xs text-white/80 mt-0.5">Toggle active federations, edit aggregate URLs, or add custom SAML metadata endpoints.</p>
+        </div>
+        <button type="button" id="closeFeedsModalBtn" aria-label="Close Configure Feeds Modal" class="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0">
+          <svg class="w-5 h-5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div class="p-6 overflow-y-auto flex-1 space-y-6">
+
+        <!-- Section 1: Configured Feeds List -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">Federation Aggregates</h3>
+            <button type="button" id="toggleAddFeedPanelBtn" class="min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EBF4FC] hover:bg-[#106EBC] text-[#106EBC] hover:text-white border border-[#A7CCE9] transition-colors inline-flex items-center gap-1.5">
+              <span>+ Add Feed</span>
+            </button>
+          </div>
+
+          <!-- Inline "+ Add Feed" Panel (Hidden until clicked) -->
+          <div id="addFeedPanel" class="hidden rounded-xl border-2 border-[#106EBC]/40 bg-[#EBF4FC]/40 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#08385F]">New Federation Metadata Feed</span>
+              <button type="button" id="cancelAddFeedBtn" class="text-xs font-semibold text-[#596778] hover:text-[#08385F]">Cancel</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-4">
+                <label for="newFeedNameInput" class="block text-[11px] font-bold text-[#08385F] mb-1">Federation Name</label>
+                <input id="newFeedNameInput" type="text" placeholder="e.g., SWITCHaai" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DCE3EC] bg-white text-xs font-semibold text-[#08385F]" />
+              </div>
+              <div class="sm:col-span-6">
+                <label for="newFeedUrlInput" class="block text-[11px] font-bold text-[#08385F] mb-1">Metadata Aggregate XML URL</label>
+                <input id="newFeedUrlInput" type="url" placeholder="https://metadata.aai.switch.ch/metadata.switchaai.xml" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DCE3EC] bg-white font-mono text-xs text-[#08385F]" />
+              </div>
+              <div class="sm:col-span-2 flex items-end">
+                <button type="button" id="confirmAddFeedBtn" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold bg-[#106EBC] hover:bg-[#08385F] text-white transition-colors">
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spacious Vertical Feed Rows -->
+          <div id="feedsConfigList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Divider -->
+        <hr class="border-[#DCE3EC]" />
+
+        <!-- Section 2: CORS Proxy Configuration -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="corsProxyInput" class="text-xs font-bold uppercase tracking-wider text-[#08385F]">CORS Proxy Prefix (Optional)</label>
+            <button type="button" id="quickFillProxyBtn" class="text-[11px] font-semibold text-[#106EBC] hover:underline">
+              Use https://corsproxy.io/?
+            </button>
+          </div>
+          <p class="text-xs text-[#404040]">
+            SAML federation servers rarely send browser CORS headers. Prefix outbound XML requests with a CORS proxy when refreshing directly from a browser.
+          </p>
+          <input id="corsProxyInput" type="url" placeholder="https://corsproxy.io/?" class="w-full min-h-[40px] px-3.5 py-2 rounded-xl border border-[#DCE3EC] bg-[#F1F4F8]/60 focus:bg-white font-mono text-xs text-[#08385F]" />
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Bar -->
+      <div class="px-6 py-4 bg-[#F1F4F8] border-t border-[#DCE3EC] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <button type="button" id="resetDefaultFeedsBtn" class="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#78350F] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#F59E0B] transition-colors">
+          Reset Defaults
+        </button>
+
+        <div class="flex items-center gap-2.5">
+          <button type="button" id="cancelFeedsModalBtn" class="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-white border border-[#DCE3EC] text-[#08385F] hover:bg-[#EBF4FC] transition-colors">
+            Close
+          </button>
+          <button type="button" id="saveFeedsOnlyBtn" class="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-white border border-[#106EBC] text-[#106EBC] hover:bg-[#EBF4FC] transition-colors">
+            Save Changes
+          </button>
+          <button type="button" id="saveAndSyncFeedsBtn" class="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-[#106EBC] text-white hover:bg-[#08385F] transition-colors">
+            Save &amp; Sync Enabled Feeds
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DEFAULT FEDERATION FEEDS
+      // =========================================================================
+      const DEFAULT_FEEDS = [
+        {
+          id: 'incommon',
+          name: 'InCommon Federation',
+          url: 'https://mdq.incommon.org/entities',
+          enabled: true
+        },
+        {
+          id: 'edugain',
+          name: 'eduGAIN Aggregate',
+          url: 'https://mds.edugain.org/edugain-v2.xml',
+          enabled: true
+        },
+        {
+          id: 'ukfed',
+          name: 'UKfederation',
+          url: 'http://metadata.ukfederation.org.uk/ukfederation-metadata.xml',
+          enabled: true
+        },
+        {
+          id: 'switchaai',
+          name: 'SWITCHaai',
+          url: 'https://metadata.aai.switch.ch/metadata.switchaai.xml',
+          enabled: true
+        },
+        {
+          id: 'dfnaai',
+          name: 'DFN-AAI',
+          url: 'https://www.aai.dfn.de/metadata/dfn-aai-basic-metadata.xml',
+          enabled: true
+        },
+        {
+          id: 'swamid',
+          name: 'SWAMID',
+          url: 'https://metadata.swamid.se/swamid-2.0.xml',
+          enabled: true
+        },
+        {
+          id: 'caf',
+          name: 'Canadian Access Federation (CAF)',
+          url: 'https://caf-shib2ops.ca/CoreServices/caf_metadata_signed_sha256.xml',
+          enabled: true
+        }
+      ];
+
+      // =========================================================================
+      // 2. FAST ZERO-DOM SAML 2.0 PARSER (Main-Thread Chunked + Optional Worker)
+      // =========================================================================
+      function decodeXmlEntities(str) {
+        if (!str) return '';
+        return str
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&apos;/g, "'");
+      }
+
+      function extractAttr(tagStr, attrName) {
+        const re = new RegExp('\\b' + attrName + '\\s*=\\s*["\']([^"\']*)["\']', 'i');
+        const m = tagStr.match(re);
+        return m ? decodeXmlEntities(m[1].trim()) : '';
+      }
+
+      function extractFirstText(block, localTag) {
+        const re = new RegExp('<(?:[a-zA-Z0-9_.-]+:)?' + localTag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[a-zA-Z0-9_.-]+:)?' + localTag + '>', 'i');
+        const m = block.match(re);
+        return m ? decodeXmlEntities(m[1].replace(/<[^>]+>/g, '').trim()) : '';
+      }
+
+      function extractAllBlocks(block, localTag) {
+        const re = new RegExp('<(?:[a-zA-Z0-9_.-]+:)?' + localTag + '(\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[a-zA-Z0-9_.-]+:)?' + localTag + '>', 'gi');
+        const results = [];
+        let m;
+        while ((m = re.exec(block)) !== null) {
+          results.push({ attrs: m[1] || '', inner: m[2] || '' });
+        }
+        return results;
+      }
+
+      function extractAllSelfOrPairedTags(block, localTag) {
+        const re = new RegExp('<(?:[a-zA-Z0-9_.-]+:)?' + localTag + '(\\s[^>]*?)\\/?>', 'gi');
+        const results = [];
+        let m;
+        while ((m = re.exec(block)) !== null) {
+          results.push(m[1] || '');
+        }
+        return results;
+      }
+
+      function parseEntityDescriptor(edAttrs, edInner, feedId) {
+        const entityID = extractAttr(edAttrs, 'entityID');
+        if (!entityID) return null;
+
+        const hasIdp = /<(?:[a-zA-Z0-9_.-]+:)?IDPSSODescriptor\b/i.test(edInner);
+        const hasSp = /<(?:[a-zA-Z0-9_.-]+:)?SPSSODescriptor\b/i.test(edInner);
+        const role = (hasIdp && hasSp) ? 'dual' : (hasIdp ? 'idp' : 'sp');
+
+        const regBlocks = extractAllSelfOrPairedTags(edInner, 'RegistrationInfo');
+        const registrationAuthority = regBlocks.length ? extractAttr(regBlocks[0], 'registrationAuthority') : '';
+
+        const displayName = extractFirstText(edInner, 'DisplayName')
+          || extractFirstText(edInner, 'OrganizationDisplayName')
+          || extractFirstText(edInner, 'ServiceName')
+          || entityID;
+        const orgName = extractFirstText(edInner, 'OrganizationDisplayName')
+          || extractFirstText(edInner, 'OrganizationName')
+          || displayName;
+        const orgUrl = extractFirstText(edInner, 'OrganizationURL');
+        const description = extractFirstText(edInner, 'Description');
+        const infoUrl = extractFirstText(edInner, 'InformationURL');
+        const privacyUrl = extractFirstText(edInner, 'PrivacyStatementURL');
+        const logoUrl = extractFirstText(edInner, 'Logo');
+
+        const scopes = extractAllBlocks(edInner, 'Scope')
+          .map(function (s) { return s.inner.trim(); })
+          .filter(Boolean);
+
+        const entityCategories = [];
+        const assuranceCertifications = [];
+        const attrBlocks = extractAllBlocks(edInner, 'Attribute');
+        for (let i = 0; i < attrBlocks.length; i++) {
+          const ab = attrBlocks[i];
+          const name = extractAttr(ab.attrs, 'Name');
+          const vals = extractAllBlocks(ab.inner, 'AttributeValue').map(function (v) { return v.inner.trim(); }).filter(Boolean);
+          if (name.indexOf('entity-category') !== -1) {
+            entityCategories.push.apply(entityCategories, vals);
+          } else if (name.indexOf('assurance-certification') !== -1) {
+            assuranceCertifications.push.apply(assuranceCertifications, vals);
+          }
+        }
+
+        const endpoints = [];
+        const epTypes = ['SingleSignOnService', 'AssertionConsumerService', 'SingleLogoutService'];
+        for (let t = 0; t < epTypes.length; t++) {
+          const epType = epTypes[t];
+          const tags = extractAllSelfOrPairedTags(edInner, epType);
+          for (let k = 0; k < tags.length; k++) {
+            const binding = extractAttr(tags[k], 'Binding');
+            const location = extractAttr(tags[k], 'Location');
+            if (location) endpoints.push({ type: epType, binding: binding, location: location });
+          }
+        }
+
+        const requestedAttributes = extractAllSelfOrPairedTags(edInner, 'RequestedAttribute').map(function (tagAttrs) {
+          return {
+            friendlyName: extractAttr(tagAttrs, 'FriendlyName') || extractAttr(tagAttrs, 'Name'),
+            name: extractAttr(tagAttrs, 'Name'),
+            isRequired: extractAttr(tagAttrs, 'isRequired') === 'true'
+          };
+        }).filter(function (a) { return Boolean(a.name || a.friendlyName); });
+
+        const certificates = extractAllBlocks(edInner, 'KeyDescriptor').map(function (kd) {
+          const use = extractAttr(kd.attrs, 'use') || 'signing';
+          const certText = extractFirstText(kd.inner, 'X509Certificate').replace(/\s+/g, '');
+          const digestAlg = /sha1/i.test(kd.inner) ? 'SHA-1' : 'SHA-256';
+          return {
+            use: use,
+            pemPreview: certText ? (certText.slice(0, 36) + '...' + certText.slice(-24)) : '',
+            approxBits: certText.length > 1400 ? 4096 : (certText.length > 900 ? 2048 : 1024),
+            digestAlg: digestAlg
+          };
+        }).filter(function (c) { return Boolean(c.pemPreview); });
+
+        const contacts = extractAllBlocks(edInner, 'ContactPerson').map(function (cp) {
+          const type = extractAttr(cp.attrs, 'contactType') || 'technical';
+          const given = extractFirstText(cp.inner, 'GivenName');
+          const sur = extractFirstText(cp.inner, 'SurName');
+          const email = extractFirstText(cp.inner, 'EmailAddress').replace(/^mailto:/i, '');
+          return {
+            type: type,
+            name: [given, sur].filter(Boolean).join(' ') || (type.toUpperCase() + ' Contact'),
+            email: email
+          };
+        }).filter(function (c) { return Boolean(c.email || c.name); });
+
+        return {
+          entityID: entityID,
+          displayName: displayName,
+          orgName: orgName,
+          orgUrl: orgUrl,
+          description: description,
+          infoUrl: infoUrl,
+          privacyUrl: privacyUrl,
+          logoUrl: logoUrl,
+          role: role,
+          registrationAuthority: registrationAuthority,
+          scopes: Array.from(new Set(scopes)),
+          entityCategories: Array.from(new Set(entityCategories)),
+          assuranceCertifications: Array.from(new Set(assuranceCertifications)),
+          endpoints: endpoints,
+          requestedAttributes: requestedAttributes,
+          certificates: certificates,
+          contacts: contacts,
+          feeds: [feedId]
+        };
+      }
+
+      async function parseXmlTextChunked(xmlText, feedId, onProgress) {
+        const entities = [];
+        const edRegex = /<(?:[a-zA-Z0-9_.-]+:)?EntityDescriptor(\s[^>]*)>([\s\S]*?)<\/(?:[a-zA-Z0-9_.-]+:)?EntityDescriptor>/gi;
+        const totalLen = Math.max(1, xmlText.length);
+        let match;
+        let counter = 0;
+
+        while ((match = edRegex.exec(xmlText)) !== null) {
+          if (state.syncAborted) break;
+          const parsed = parseEntityDescriptor(match[1], match[2], feedId);
+          if (parsed) entities.push(parsed);
+          counter++;
+          if (counter % 200 === 0) {
+            const pct = Math.min(95, 45 + Math.round((edRegex.lastIndex / totalLen) * 50));
+            if (onProgress) onProgress(pct, 'Parsing SAML entities');
+            await new Promise(function (r) { setTimeout(r, 0); });
+          }
+        }
+        return entities;
+      }
+
+      async function fetchAndParseFeed(feedId, url, onProgress) {
+        if (onProgress) onProgress(15, 'Fetching XML aggregate');
+        const resp = await fetch(url);
+        if (!resp.ok) {
+          throw new Error('HTTP ' + resp.status + ' ' + resp.statusText);
+        }
+
+        if (onProgress) onProgress(35, 'Reading response stream');
+        const buffer = await resp.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let xmlText = '';
+
+        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+          const ds = new DecompressionStream('gzip');
+          const decompressedStream = new Response(buffer).body.pipeThrough(ds);
+          xmlText = await new Response(decompressedStream).text();
+        } else {
+          xmlText = new TextDecoder('utf-8').decode(bytes);
+        }
+
+        return await parseXmlTextChunked(xmlText, feedId, onProgress);
+      }
+
+      // =========================================================================
+      // 3. STORAGE LAYER (IndexedDB + Automatic file:// Fallback)
+      // =========================================================================
+      const DB_NAME = 'FederationMetadataExplorerDB_v1';
+      const DB_VERSION = 1;
+      const STORE_FEEDS = 'feedEntities';
+      const LS_FEEDS_KEY = 'fme_feeds_config_v4';
+      const LS_PROXY_KEY = 'fme_cors_proxy_v4';
+      const LS_FALLBACK_CACHE_KEY = 'fme_fallback_datasets_v4';
+
+      const memoryDatasets = new Map();
+      let idbAvailable = true;
+
+      function openMetadataDB() {
+        if (!idbAvailable || typeof indexedDB === 'undefined') {
+          return Promise.reject(new Error('IndexedDB unavailable'));
+        }
+        return new Promise(function (resolve, reject) {
+          try {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = function (e) {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(STORE_FEEDS)) {
+                db.createObjectStore(STORE_FEEDS, { keyPath: 'feedId' });
+              }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () {
+              idbAvailable = false;
+              reject(req.error || new Error('IndexedDB error'));
+            };
+          } catch (err) {
+            idbAvailable = false;
+            reject(err);
+          }
+        });
+      }
+
+      function persistMemoryFallbackToLocalStorage() {
+        try {
+          const arr = Array.from(memoryDatasets.values());
+          localStorage.setItem(LS_FALLBACK_CACHE_KEY, JSON.stringify(arr));
+        } catch (err) {
+          // Ignore quota errors if datasets exceed localStorage capacity
+        }
+      }
+
+      async function saveFeedDataset(feedId, feedName, entities) {
+        const record = { feedId: feedId, feedName: feedName, entities: entities };
+        memoryDatasets.set(feedId, record);
+
+        try {
+          const db = await openMetadataDB();
+          await new Promise(function (resolve, reject) {
+            const tx = db.transaction(STORE_FEEDS, 'readwrite');
+            tx.objectStore(STORE_FEEDS).put(record);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { reject(tx.error); };
+          });
+        } catch (err) {
+          persistMemoryFallbackToLocalStorage();
+        }
+      }
+
+      async function deleteFeedDataset(feedId) {
+        memoryDatasets.delete(feedId);
+        try {
+          const db = await openMetadataDB();
+          await new Promise(function (resolve, reject) {
+            const tx = db.transaction(STORE_FEEDS, 'readwrite');
+            tx.objectStore(STORE_FEEDS).delete(feedId);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { reject(tx.error); };
+          });
+        } catch (err) {
+          persistMemoryFallbackToLocalStorage();
+        }
+      }
+
+      async function loadAllFeedDatasets() {
+        try {
+          const db = await openMetadataDB();
+          const rows = await new Promise(function (resolve, reject) {
+            const tx = db.transaction(STORE_FEEDS, 'readonly');
+            const req = tx.objectStore(STORE_FEEDS).getAll();
+            req.onsuccess = function () { resolve(req.result || []); };
+            req.onerror = function () { reject(req.error); };
+          });
+          rows.forEach(function (r) { memoryDatasets.set(r.feedId, r); });
+          return rows;
+        } catch (err) {
+          if (memoryDatasets.size > 0) return Array.from(memoryDatasets.values());
+          try {
+            const cached = JSON.parse(localStorage.getItem(LS_FALLBACK_CACHE_KEY) || '[]');
+            if (Array.isArray(cached)) {
+              cached.forEach(function (r) { memoryDatasets.set(r.feedId, r); });
+              return cached;
+            }
+          } catch (e) {}
+          return [];
+        }
+      }
+
+      async function clearAllFeedDatasets() {
+        memoryDatasets.clear();
+        try {
+          localStorage.removeItem(LS_FALLBACK_CACHE_KEY);
+        } catch (e) {}
+        try {
+          const db = await openMetadataDB();
+          await new Promise(function (resolve, reject) {
+            const tx = db.transaction(STORE_FEEDS, 'readwrite');
+            tx.objectStore(STORE_FEEDS).clear();
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { reject(tx.error); };
+          });
+        } catch (err) {}
+      }
+
+      // =========================================================================
+      // 4. BUILT-IN REFERENCE METADATA (Immediate Offline Usability)
+      // =========================================================================
+      function buildSeedDatasets() {
+        const sampleCert = 'MIIDXTCCAkWgAwIBAgIJALa8+9xK2P1zMA0GCSqGSIb3DQEBCwUAMEUxCzAJBgNVBAYTAlVTMRMwEQYDVQQIDApDYWxpZm9ybmlhMSEwHwYDVQQKDBhDaXJydXMgSWRlbnRpdHkgUmVmZXJlbmNlMB4XDTI1MDEwMTAwMDAwMFoXDTMwMDEwMTAwMDAwMFowRTELMAkGA1UEBhMCVVMxEzARBgNVBAgMCkNhbGlmb3JuaWExITAfBgNVBAoMGENpcnJ1cyBJZGVudGl0eSBSZWZlcmVuY2UwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDReferenceCertKeyAlpha2048BitValidSigningDescriptor==';
+
+        const baseEntities = [
+          {
+            entityID: 'https://idp.stanford.edu/shibboleth',
+            displayName: 'Stanford University',
+            orgName: 'Stanford University',
+            orgUrl: 'https://www.stanford.edu',
+            description: 'Stanford University Shibboleth Identity Provider.',
+            infoUrl: 'https://uit.stanford.edu/service/saml',
+            privacyUrl: 'https://www.stanford.edu/site/privacy/',
+            role: 'idp',
+            registrationAuthority: 'https://incommon.org',
+            scopes: ['stanford.edu'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship'],
+            assuranceCertifications: ['https://refeds.org/sirtfi', 'https://refeds.org/profile/mfa'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://login.stanford.edu/idp/profile/SAML2/Redirect/SSO' },
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST', location: 'https://login.stanford.edu/idp/profile/SAML2/POST/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'Stanford Authentication Team', email: 'saml-support@lists.stanford.edu' },
+              { type: 'security', name: 'Stanford Information Security', email: 'security@stanford.edu' }
+            ],
+            feeds: ['incommon', 'edugain']
+          },
+          {
+            entityID: 'https://idp.mit.edu/shibboleth',
+            displayName: 'Massachusetts Institute of Technology',
+            orgName: 'Massachusetts Institute of Technology',
+            orgUrl: 'https://web.mit.edu',
+            description: 'MIT Touchstone Identity Provider.',
+            infoUrl: 'https://ist.mit.edu/touchstone',
+            privacyUrl: 'https://web.mit.edu/privacy/',
+            role: 'idp',
+            registrationAuthority: 'https://incommon.org',
+            scopes: ['mit.edu'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://idp.mit.edu/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'MIT IS&T Touchstone', email: 'touchstone-support@mit.edu' }
+            ],
+            feeds: ['incommon', 'edugain']
+          },
+          {
+            entityID: 'https://aai-logon.ethz.ch/idp/shibboleth',
+            displayName: 'ETH Zürich',
+            orgName: 'ETH Zürich',
+            orgUrl: 'https://ethz.ch',
+            description: 'ETH Zürich SWITCHaai Identity Provider.',
+            infoUrl: 'https://ethz.ch/services/en/it-services.html',
+            privacyUrl: 'https://ethz.ch/en/footer/data-protection.html',
+            role: 'idp',
+            registrationAuthority: 'https://www.switch.ch/aai',
+            scopes: ['ethz.ch'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'https://refeds.org/category/code-of-conduct/v2'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://aai-logon.ethz.ch/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'ETH ID Services', email: 'servicedesk@id.ethz.ch' }
+            ],
+            feeds: ['switchaai', 'edugain']
+          },
+          {
+            entityID: 'https://registry.cilogon.org/shibboleth',
+            displayName: 'CILogon Service Provider',
+            orgName: 'University of Illinois at Urbana-Champaign',
+            orgUrl: 'https://www.cilogon.org',
+            description: 'Federated identity service for research cyberinfrastructure.',
+            infoUrl: 'https://www.cilogon.org/faq',
+            privacyUrl: 'https://www.cilogon.org/privacy',
+            role: 'sp',
+            registrationAuthority: 'https://incommon.org',
+            scopes: [],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'http://www.geant.net/uri/dataprotection-code-of-conduct/v1'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'AssertionConsumerService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST', location: 'https://cilogon.org/Shibboleth.sso/SAML2/POST' }
+            ],
+            requestedAttributes: [
+              { friendlyName: 'eduPersonPrincipalName', name: 'urn:oid:1.3.6.1.4.1.5923.1.1.1.6', isRequired: true },
+              { friendlyName: 'mail', name: 'urn:oid:0.9.2342.19200300.100.1.3', isRequired: true }
+            ],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'CILogon Operations', email: 'help@cilogon.org' }
+            ],
+            feeds: ['incommon', 'edugain', 'ukfed']
+          },
+          {
+            entityID: 'https://orcid.org/saml2/sp/1',
+            displayName: 'ORCID Research Identifier Registry',
+            orgName: 'ORCID, Inc.',
+            orgUrl: 'https://orcid.org',
+            description: 'Persistent digital identifier service for researchers.',
+            infoUrl: 'https://info.orcid.org',
+            privacyUrl: 'https://orcid.org/privacy-policy',
+            role: 'sp',
+            registrationAuthority: 'https://incommon.org',
+            scopes: [],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'https://refeds.org/category/code-of-conduct/v2'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'AssertionConsumerService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST', location: 'https://orcid.org/saml2/sp/1/acs' }
+            ],
+            requestedAttributes: [
+              { friendlyName: 'eduPersonTargetedID', name: 'urn:oid:1.3.6.1.4.1.5923.1.1.1.10', isRequired: true }
+            ],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'ORCID Engineering', email: 'support@orcid.org' }
+            ],
+            feeds: ['incommon', 'edugain', 'ukfed', 'swamid']
+          },
+          {
+            entityID: 'https://registry.idp.ox.ac.uk/shibboleth',
+            displayName: 'University of Oxford',
+            orgName: 'University of Oxford',
+            orgUrl: 'https://www.ox.ac.uk',
+            description: 'University of Oxford Central SSO Identity Provider.',
+            infoUrl: 'https://help.it.ox.ac.uk/sso',
+            privacyUrl: 'https://compliance.admin.ox.ac.uk/data-protection-policy',
+            role: 'idp',
+            registrationAuthority: 'http://ukfederation.org.uk',
+            scopes: ['ox.ac.uk'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://idp.shibboleth.ox.ac.uk/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'Oxford IT Services', email: 'shibboleth@it.ox.ac.uk' }
+            ],
+            feeds: ['ukfed', 'edugain']
+          },
+          {
+            entityID: 'https://idp.kth.se/idp/shibboleth',
+            displayName: 'KTH Royal Institute of Technology',
+            orgName: 'KTH Royal Institute of Technology',
+            orgUrl: 'https://www.kth.se',
+            description: 'KTH Royal Institute of Technology SWAMID Identity Provider.',
+            infoUrl: 'https://www.kth.se/en/student/it',
+            privacyUrl: 'https://www.kth.se/en/om/work-at-kth/processing-of-personal-data-at-kth-1.825614',
+            role: 'idp',
+            registrationAuthority: 'http://www.swamid.se/',
+            scopes: ['kth.se'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'https://refeds.org/category/anonymous'],
+            assuranceCertifications: ['https://refeds.org/sirtfi2'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://saml-5.sys.kth.se/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'KTH IT-Support', email: 'it-support@kth.se' }
+            ],
+            feeds: ['swamid', 'edugain']
+          },
+          {
+            entityID: 'https://proxy.cirrusidentity.com/saml2/sp/edugain-bridge',
+            displayName: 'Cirrus Identity Federation Proxy',
+            orgName: 'Cirrus Identity, Inc.',
+            orgUrl: 'https://www.cirrusidentity.com',
+            description: 'Federated identity proxy and gateway service.',
+            infoUrl: 'https://docs.cirrusidentity.com',
+            privacyUrl: 'https://www.cirrusidentity.com/privacy-policy',
+            role: 'dual',
+            registrationAuthority: 'https://incommon.org',
+            scopes: ['cirrusidentity.com'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'https://refeds.org/category/personalized'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://proxy.cirrusidentity.com/saml2/idp/SSOService.php' },
+              { type: 'AssertionConsumerService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST', location: 'https://proxy.cirrusidentity.com/saml2/sp/acs.php' }
+            ],
+            requestedAttributes: [
+              { friendlyName: 'eduPersonPrincipalName', name: 'urn:oid:1.3.6.1.4.1.5923.1.1.1.6', isRequired: true }
+            ],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'Cirrus Operations', email: 'support@cirrusidentity.com' }
+            ],
+            feeds: ['incommon', 'edugain']
+          },
+          {
+            entityID: 'https://idp.utoronto.ca/shibboleth',
+            displayName: 'University of Toronto',
+            orgName: 'University of Toronto',
+            orgUrl: 'https://www.utoronto.ca',
+            description: 'University of Toronto Shibboleth Identity Provider.',
+            infoUrl: 'https://isea.utoronto.ca/services/shibboleth/',
+            privacyUrl: 'https://www.utoronto.ca/privacy',
+            role: 'idp',
+            registrationAuthority: 'https://www.canarie.ca/identity/',
+            scopes: ['utoronto.ca'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://idpz.utorauth.utoronto.ca/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'UofT Identity Services', email: 'shibboleth.admin@utoronto.ca' }
+            ],
+            feeds: ['caf', 'edugain']
+          },
+          {
+            entityID: 'https://login.rz.rwth-aachen.de/shibboleth',
+            displayName: 'RWTH Aachen University',
+            orgName: 'RWTH Aachen University',
+            orgUrl: 'https://www.rwth-aachen.de',
+            description: 'RWTH Aachen DFN-AAI Identity Provider.',
+            infoUrl: 'https://help.itc.rwth-aachen.de',
+            privacyUrl: 'https://www.rwth-aachen.de/privacy',
+            role: 'idp',
+            registrationAuthority: 'https://www.aai.dfn.de',
+            scopes: ['rwth-aachen.de'],
+            entityCategories: ['http://refeds.org/category/research-and-scholarship', 'https://refeds.org/category/code-of-conduct/v2'],
+            assuranceCertifications: ['https://refeds.org/sirtfi'],
+            endpoints: [
+              { type: 'SingleSignOnService', binding: 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect', location: 'https://sso.rwth-aachen.de/idp/profile/SAML2/Redirect/SSO' }
+            ],
+            requestedAttributes: [],
+            certificates: [{ use: 'signing', pemPreview: sampleCert.slice(0, 32) + '...' + sampleCert.slice(-20), approxBits: 2048, digestAlg: 'SHA-256' }],
+            contacts: [
+              { type: 'technical', name: 'IT Center RWTH', email: 'servicedesk@itc.rwth-aachen.de' }
+            ],
+            feeds: ['dfnaai', 'edugain']
+          }
+        ];
+
+        const byFeed = {};
+        for (let i = 0; i < DEFAULT_FEEDS.length; i++) {
+          byFeed[DEFAULT_FEEDS[i].id] = [];
+        }
+
+        for (let eIdx = 0; eIdx < baseEntities.length; eIdx++) {
+          const ent = baseEntities[eIdx];
+          for (let fIdx = 0; fIdx < ent.feeds.length; fIdx++) {
+            const fid = ent.feeds[fIdx];
+            const clone = JSON.parse(JSON.stringify(ent));
+            clone.feeds = [fid];
+            if (byFeed[fid]) byFeed[fid].push(clone);
+          }
+        }
+        return byFeed;
+      }
+
+      // =========================================================================
+      // 5. APPLICATION STATE & INDEXING
+      // =========================================================================
+      const state = {
+        feedsConfig: [],
+        draftFeeds: [],
+        corsProxy: '',
+        feedDatasets: [],
+        mergedEntities: [],
+        entityMap: new Map(),
+        filteredEntities: [],
+        filters: {
+          query: '',
+          role: 'all',
+          federation: 'all',
+          category: 'all'
+        },
+        sort: { col: 'name', dir: 'asc' },
+        page: 1,
+        pageSize: 50,
+        selectedEntityId: null,
+        drawerTab: 'overview',
+        isSyncing: false,
+        syncAborted: false,
+        lastFocusedElement: null,
+        resetConfirmPending: false
+      };
+
+      const CATEGORY_META = {
+        'http://refeds.org/category/research-and-scholarship': {
+          label: 'REFEDS Research & Scholarship (R&S)',
+          shortLabel: 'R&S',
+          desc: 'Streamlined attribute release for research and scholarship services.',
+          color: 'bg-[#EDF7E3] text-[#1F4A05] border-[#B2D98B]'
+        },
+        'https://refeds.org/category/code-of-conduct/v2': {
+          label: 'REFEDS Data Protection Code of Conduct v2',
+          shortLabel: 'CoCo v2',
+          desc: 'Data protection code of conduct for GDPR-aligned attribute release.',
+          color: 'bg-[#EBF4FC] text-[#08385F] border-[#96C3E6]'
+        },
+        'http://www.geant.net/uri/dataprotection-code-of-conduct/v1': {
+          label: 'GÉANT Data Protection Code of Conduct v1',
+          shortLabel: 'CoCo v1',
+          desc: 'GÉANT data protection code of conduct.',
+          color: 'bg-[#EBF4FC] text-[#08385F] border-[#96C3E6]'
+        },
+        'https://refeds.org/sirtfi': {
+          label: 'SIRTFI Certified',
+          shortLabel: 'SIRTFI',
+          desc: 'Security Incident Response Trust Framework for Federated Identity.',
+          color: 'bg-[#EDF7E3] text-[#1F4A05] border-[#B2D98B]'
+        },
+        'https://refeds.org/sirtfi2': {
+          label: 'SIRTFI v2 Certified',
+          shortLabel: 'SIRTFI v2',
+          desc: 'SIRTFI v2 security incident response framework.',
+          color: 'bg-[#EDF7E3] text-[#1F4A05] border-[#B2D98B]'
+        },
+        'https://refeds.org/profile/mfa': {
+          label: 'REFEDS MFA Profile',
+          shortLabel: 'REFEDS MFA',
+          desc: 'Multi-factor authentication assurance profile.',
+          color: 'bg-[#EBF4FC] text-[#08385F] border-[#96C3E6]'
+        },
+        'https://refeds.org/category/anonymous': {
+          label: 'REFEDS Anonymous Access',
+          shortLabel: 'Anonymous',
+          desc: 'Anonymous access category.',
+          color: 'bg-[#F1F4F8] text-[#08385F] border-[#C4D0DE]'
+        },
+        'https://refeds.org/category/pseudonymous': {
+          label: 'REFEDS Pseudonymous Access',
+          shortLabel: 'Pseudonymous',
+          desc: 'Pseudonymous access category.',
+          color: 'bg-[#F1F4F8] text-[#08385F] border-[#C4D0DE]'
+        },
+        'https://refeds.org/category/personalized': {
+          label: 'REFEDS Personalized Access',
+          shortLabel: 'Personalized',
+          desc: 'Personalized access category.',
+          color: 'bg-[#EBF4FC] text-[#08385F] border-[#96C3E6]'
+        }
+      };
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatCategoryBadge(uri) {
+        const meta = CATEGORY_META[uri];
+        if (meta) {
+          return '<span title="' + escapeHtml(meta.label + ' — ' + meta.desc) + '" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ' + meta.color + '">' + escapeHtml(meta.shortLabel) + '</span>';
+        }
+        const tail = uri.split('/').filter(Boolean).pop() || uri;
+        return '<span title="' + escapeHtml(uri) + '" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#F1F4F8] text-[#404040] border border-[#DCE3EC] max-w-[140px] truncate">' + escapeHtml(tail) + '</span>';
+      }
+
+      function renderRoleBadge(role) {
+        if (role === 'idp') {
+          return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EBF4FC] text-[#08385F] border border-[#96C3E6]">IdP</span>';
+        }
+        if (role === 'sp') {
+          return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EDF7E3] text-[#1F4A05] border border-[#B2D98B]">SP</span>';
+        }
+        return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#08385F] text-white">IdP + SP</span>';
+      }
+
+      function rebuildMergedIndex() {
+        const enabledFeedsById = new Map();
+        for (let i = 0; i < state.feedsConfig.length; i++) {
+          const f = state.feedsConfig[i];
+          if (f.enabled) enabledFeedsById.set(f.id, f);
+        }
+
+        const map = new Map();
+        for (let d = 0; d < state.feedDatasets.length; d++) {
+          const ds = state.feedDatasets[d];
+          const feedMeta = enabledFeedsById.get(ds.feedId);
+          // Exclude entities from disabled or deleted feeds
+          if (!feedMeta) continue;
+
+          const feedName = feedMeta.name || ds.feedId;
+          const list = ds.entities || [];
+
+          for (let i = 0; i < list.length; i++) {
+            const rawEnt = list[i];
+            const existing = map.get(rawEnt.entityID);
+            if (!existing) {
+              map.set(rawEnt.entityID, Object.assign({}, rawEnt, {
+                memberships: [{ feedId: ds.feedId, name: feedName, snapshot: rawEnt }]
+              }));
+            } else {
+              existing.memberships.push({ feedId: ds.feedId, name: feedName, snapshot: rawEnt });
+              existing.entityCategories = Array.from(new Set([].concat(existing.entityCategories || [], rawEnt.entityCategories || [])));
+              existing.assuranceCertifications = Array.from(new Set([].concat(existing.assuranceCertifications || [], rawEnt.assuranceCertifications || [])));
+              existing.scopes = Array.from(new Set([].concat(existing.scopes || [], rawEnt.scopes || [])));
+            }
+          }
+        }
+
+        state.entityMap = map;
+        state.mergedEntities = Array.from(map.values());
+        populateFederationDropdown();
+        applyFiltersAndSort();
+      }
+
+      // =========================================================================
+      // 6. DIRECTORY FILTERING, SORTING & TABLE RENDERING
+      // =========================================================================
+      function populateFederationDropdown() {
+        const sel = document.getElementById('filterFederation');
+        if (!sel) return;
+        const current = sel.value;
+        const opts = ['<option value="all">All Enabled Feeds</option>'];
+        for (let i = 0; i < state.feedsConfig.length; i++) {
+          const f = state.feedsConfig[i];
+          if (f.enabled) {
+            opts.push('<option value="' + escapeHtml(f.id) + '">' + escapeHtml(f.name) + '</option>');
+          }
+        }
+        sel.innerHTML = opts.join('');
+        sel.value = Array.from(sel.options).some(function (o) { return o.value === current; }) ? current : 'all';
+        state.filters.federation = sel.value;
+      }
+
+      function applyFiltersAndSort() {
+        const q = state.filters.query.trim().toLowerCase();
+        const role = state.filters.role;
+        const federation = state.filters.federation;
+        const category = state.filters.category;
+
+        const list = state.mergedEntities.filter(function (ent) {
+          if (role !== 'all' && ent.role !== role) return false;
+
+          if (federation !== 'all') {
+            if (!ent.memberships || !ent.memberships.some(function (m) { return m.feedId === federation; })) return false;
+          }
+
+          if (category !== 'all') {
+            const allCats = [].concat(ent.entityCategories || [], ent.assuranceCertifications || []).join(' ').toLowerCase();
+            if (category === 'rs' && allCats.indexOf('research-and-scholarship') === -1) return false;
+            if (category === 'coco' && allCats.indexOf('code-of-conduct') === -1 && allCats.indexOf('codeofconduct') === -1) return false;
+            if (category === 'sirtfi' && allCats.indexOf('sirtfi') === -1) return false;
+            if (category === 'anon' && allCats.indexOf('anonymous') === -1 && allCats.indexOf('pseudonymous') === -1) return false;
+            if (category === 'personalized' && allCats.indexOf('personalized') === -1) return false;
+          }
+
+          if (q) {
+            const hay = [
+              ent.displayName,
+              ent.entityID,
+              ent.orgName,
+              (ent.scopes || []).join(' '),
+              ent.registrationAuthority
+            ].join(' ').toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+
+          return true;
+        });
+
+        const col = state.sort.col;
+        const mult = state.sort.dir === 'asc' ? 1 : -1;
+        list.sort(function (a, b) {
+          if (col === 'name') return a.displayName.localeCompare(b.displayName) * mult;
+          if (col === 'role') return a.role.localeCompare(b.role) * mult;
+          if (col === 'feds') return ((a.memberships ? a.memberships.length : 0) - (b.memberships ? b.memberships.length : 0)) * mult;
+          return 0;
+        });
+
+        state.filteredEntities = list;
+        state.page = 1;
+
+        const hintEl = document.getElementById('searchShortcutHint');
+        if (q) {
+          hintEl.classList.add('hidden');
+          hintEl.classList.remove('sm:inline-flex');
+        } else {
+          hintEl.classList.remove('hidden');
+          hintEl.classList.add('sm:inline-flex');
+        }
+
+        renderActiveFilterChips();
+        renderEntitiesTable();
+      }
+
+      function renderActiveFilterChips() {
+        const container = document.getElementById('activeFilterChips');
+        const row = document.getElementById('activeFilterChipsRow');
+        const chips = [];
+        const roleLabels = { idp: 'Identity Provider (IdP)', sp: 'Service Provider (SP)', dual: 'Dual Role (IdP + SP)' };
+        const catLabels = {
+          rs: 'Research & Scholarship',
+          coco: 'Data Protection CoCo',
+          sirtfi: 'SIRTFI Certified',
+          anon: 'Anonymous / Pseudonymous',
+          personalized: 'Personalized Access'
+        };
+
+        if (state.filters.query.trim()) {
+          chips.push({ key: 'query', label: 'Search: "' + state.filters.query.trim() + '"' });
+        }
+        if (state.filters.federation !== 'all') {
+          const fedObj = state.feedsConfig.find(function (f) { return f.id === state.filters.federation; });
+          chips.push({ key: 'federation', label: 'Federation: ' + (fedObj ? fedObj.name : state.filters.federation) });
+        }
+        if (state.filters.role !== 'all') {
+          chips.push({ key: 'role', label: 'Role: ' + (roleLabels[state.filters.role] || state.filters.role) });
+        }
+        if (state.filters.category !== 'all') {
+          chips.push({ key: 'category', label: 'Category: ' + (catLabels[state.filters.category] || state.filters.category) });
+        }
+
+        row.classList.toggle('hidden', chips.length === 0);
+
+        container.innerHTML = chips.map(function (c) {
+          return '<span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-[#EBF4FC] text-[#08385F] border border-[#A7CCE9] font-semibold text-xs">' +
+            '<span>' + escapeHtml(c.label) + '</span>' +
+            '<button type="button" data-clear-filter="' + escapeHtml(c.key) + '" aria-label="Remove filter ' + escapeHtml(c.label) + '" class="w-5 h-5 inline-flex items-center justify-center rounded-full hover:bg-[#106EBC] hover:text-white text-[#08385F] font-bold transition-colors">×</button>' +
+          '</span>';
+        }).join('');
+
+        container.querySelectorAll('[data-clear-filter]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const k = btn.getAttribute('data-clear-filter');
+            if (k === 'query') {
+              state.filters.query = '';
+              document.getElementById('entitySearchInput').value = '';
+            } else {
+              state.filters[k] = 'all';
+              const selectEl = document.getElementById('filter' + k.charAt(0).toUpperCase() + k.slice(1));
+              if (selectEl) selectEl.value = 'all';
+            }
+            applyFiltersAndSort();
+          });
+        });
+      }
+
+      function renderEntitiesTable() {
+        const tbody = document.getElementById('entitiesTableBody');
+        const emptyState = document.getElementById('emptyEntitiesState');
+        const total = state.filteredEntities.length;
+
+        if (total === 0) {
+          tbody.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          document.getElementById('pageIndicator').textContent = 'Page 1 of 1';
+          document.getElementById('firstPageBtn').disabled = true;
+          document.getElementById('prevPageBtn').disabled = true;
+          document.getElementById('nextPageBtn').disabled = true;
+          document.getElementById('lastPageBtn').disabled = true;
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+        state.page = Math.min(state.page, totalPages);
+        const startIdx = (state.page - 1) * state.pageSize;
+        const slice = state.filteredEntities.slice(startIdx, startIdx + state.pageSize);
+
+        tbody.innerHTML = slice.map(function (ent) {
+          const allCats = [].concat(ent.entityCategories || [], ent.assuranceCertifications || [])
+            .filter(function (uri) { return !/\/registered-by-/i.test(uri); });
+          const catHtml = allCats.length
+            ? allCats.slice(0, 3).map(formatCategoryBadge).join(' ') + (allCats.length > 3 ? '<span class="text-xs font-semibold text-[#404040] bg-[#F1F4F8] px-1.5 py-0.5 rounded">+' + (allCats.length - 3) + '</span>' : '')
+            : '<span class="text-xs text-[#596778]">None</span>';
+
+          const scopeBadge = (ent.scopes && ent.scopes.length)
+            ? '<span class="text-xs font-mono font-medium text-[#08385F] bg-[#F1F4F8] border border-[#DCE3EC] px-1.5 py-0.5 rounded">@' + escapeHtml(ent.scopes[0]) + '</span>'
+            : '';
+
+          return (
+            '<tr data-entity-id="' + escapeHtml(ent.entityID) + '" class="entity-row hover:bg-[#F1F4F8]/90 cursor-pointer transition-colors group">' +
+              '<td class="py-3.5 px-4 max-w-md">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<span class="font-bold text-[#08385F] group-hover:text-[#106EBC] transition-colors">' + escapeHtml(ent.displayName) + '</span>' +
+                  scopeBadge +
+                '</div>' +
+                '<div class="font-mono text-xs text-[#404040] truncate mt-0.5">' + escapeHtml(ent.entityID) + '</div>' +
+              '</td>' +
+              '<td class="py-3.5 px-3 whitespace-nowrap">' + renderRoleBadge(ent.role) + '</td>' +
+              '<td class="py-3.5 px-3 hidden lg:table-cell"><div class="flex flex-wrap items-center gap-1.5">' + catHtml + '</div></td>' +
+              '<td class="py-3.5 px-4 text-right whitespace-nowrap">' +
+                '<button type="button" aria-label="Inspect ' + escapeHtml(ent.displayName) + '" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#106EBC] bg-[#EBF4FC]/60 group-hover:bg-[#106EBC] group-hover:text-white border border-[#A7CCE9] transition-colors">Inspect →</button>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        tbody.querySelectorAll('.entity-row').forEach(function (row) {
+          row.addEventListener('click', function (e) {
+            state.lastFocusedElement = e.target.closest('button') || row;
+            openEntityDrawer(row.getAttribute('data-entity-id'));
+          });
+        });
+
+        document.getElementById('pageIndicator').textContent = 'Page ' + state.page + ' of ' + totalPages;
+        document.getElementById('firstPageBtn').disabled = state.page <= 1;
+        document.getElementById('prevPageBtn').disabled = state.page <= 1;
+        document.getElementById('nextPageBtn').disabled = state.page >= totalPages;
+        document.getElementById('lastPageBtn').disabled = state.page >= totalPages;
+      }
+
+      // =========================================================================
+      // 7. ENTITY INSPECTOR SLIDE-OVER DRAWER
+      // =========================================================================
+      function openEntityDrawer(entityID) {
+        const ent = state.entityMap.get(entityID);
+        if (!ent) return;
+        state.selectedEntityId = entityID;
+        state.drawerTab = 'overview';
+
+        document.getElementById('drawerEntityTitle').textContent = ent.displayName;
+        document.getElementById('drawerEntityId').textContent = ent.entityID;
+        document.getElementById('drawerBadgesRow').innerHTML =
+          renderRoleBadge(ent.role) +
+          (ent.memberships || []).map(function (m) {
+            return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-white/15 text-white">' + escapeHtml(m.name) + '</span>';
+          }).join('');
+
+        updateDrawerTabButtons();
+        renderDrawerBody(ent);
+
+        document.getElementById('drawerBackdrop').classList.remove('hidden');
+        const drawer = document.getElementById('entityDrawer');
+        drawer.classList.remove('hidden');
+        requestAnimationFrame(function () {
+          drawer.classList.remove('translate-x-full');
+        });
+        document.getElementById('closeDrawerBtn').focus();
+      }
+
+      function closeEntityDrawer() {
+        const drawer = document.getElementById('entityDrawer');
+        if (drawer.classList.contains('hidden')) return;
+        drawer.classList.add('translate-x-full');
+        document.getElementById('drawerBackdrop').classList.add('hidden');
+        setTimeout(function () {
+          drawer.classList.add('hidden');
+          if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
+            state.lastFocusedElement.focus();
+          }
+        }, 200);
+      }
+
+      function updateDrawerTabButtons() {
+        document.querySelectorAll('.drawer-tab').forEach(function (btn) {
+          const isActive = btn.getAttribute('data-dtab') === state.drawerTab;
+          btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+          btn.classList.toggle('border-[#106EBC]', isActive);
+          btn.classList.toggle('text-[#08385F]', isActive);
+          btn.classList.toggle('font-bold', isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+          btn.classList.toggle('text-[#404040]', !isActive);
+        });
+      }
+
+      function renderDrawerBody(ent) {
+        const container = document.getElementById('drawerBody');
+
+        if (state.drawerTab === 'overview') {
+          const linksHtml = [
+            ent.orgUrl ? '<a href="' + escapeHtml(ent.orgUrl) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white border border-[#DCE3EC] text-[#106EBC] font-semibold hover:underline">Organization URL ↗</a>' : '',
+            ent.infoUrl ? '<a href="' + escapeHtml(ent.infoUrl) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white border border-[#DCE3EC] text-[#106EBC] font-semibold hover:underline">Information URL ↗</a>' : '',
+            ent.privacyUrl ? '<a href="' + escapeHtml(ent.privacyUrl) + '" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white border border-[#DCE3EC] text-[#106EBC] font-semibold hover:underline">Privacy Statement ↗</a>' : ''
+          ].filter(Boolean).join('');
+
+          container.innerHTML =
+            '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-4">' +
+              '<div class="flex items-start justify-between gap-3">' +
+                '<div>' +
+                  '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">MDUI &amp; Organization Profile</h3>' +
+                  '<p class="text-xs sm:text-sm text-[#404040] mt-1.5 leading-relaxed">' + escapeHtml(ent.description || 'No description published in metadata.') + '</p>' +
+                '</div>' +
+                (ent.logoUrl ? '<img src="' + escapeHtml(ent.logoUrl) + '" alt="' + escapeHtml(ent.displayName) + ' logo" onerror="this.style.display=\'none\'" class="max-h-12 max-w-[110px] object-contain rounded bg-white p-1 border border-[#DCE3EC]" />' : '') +
+              '</div>' +
+              '<dl class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-[#DCE3EC] text-xs">' +
+                '<div><dt class="font-bold text-[#08385F]">Organization</dt><dd class="text-[#404040] mt-0.5">' + escapeHtml(ent.orgName || '—') + '</dd></div>' +
+                '<div><dt class="font-bold text-[#08385F]">Registration Authority</dt><dd class="font-mono text-[#404040] mt-0.5 break-all">' + escapeHtml(ent.registrationAuthority || '—') + '</dd></div>' +
+                '<div class="sm:col-span-2"><dt class="font-bold text-[#08385F]">Domain Scopes</dt><dd class="font-mono text-[#08385F] mt-0.5">' + ((ent.scopes && ent.scopes.length) ? ent.scopes.map(function (s) { return '@' + escapeHtml(s); }).join(', ') : 'None declared') + '</dd></div>' +
+              '</dl>' +
+              (linksHtml ? '<div class="flex flex-wrap gap-2 pt-1 text-xs">' + linksHtml + '</div>' : '') +
+            '</div>';
+        } else if (state.drawerTab === 'endpoints') {
+          const eps = ent.endpoints || [];
+          const certs = ent.certificates || [];
+
+          container.innerHTML =
+            '<div class="space-y-4">' +
+              '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">SAML Endpoints</h3>' +
+                (eps.length
+                  ? '<div class="space-y-2">' + eps.map(function (ep) {
+                      return '<div class="p-3 rounded-xl bg-white border border-[#DCE3EC] text-xs space-y-1">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-1">' +
+                          '<span class="font-bold text-[#08385F]">' + escapeHtml(ep.type) + '</span>' +
+                          '<span class="font-mono text-[11px] px-2 py-0.5 rounded bg-[#EBF4FC] text-[#106EBC]">' + escapeHtml(ep.binding.split(':').pop()) + '</span>' +
+                        '</div>' +
+                        '<div class="font-mono text-[11px] text-[#404040] break-all">' + escapeHtml(ep.location) + '</div>' +
+                      '</div>';
+                    }).join('') + '</div>'
+                  : '<p class="text-xs text-[#596778]">No endpoints declared.</p>') +
+              '</div>' +
+              '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">X.509 KeyDescriptors</h3>' +
+                (certs.length
+                  ? '<div class="space-y-2.5">' + certs.map(function (cert, idx) {
+                      return '<div class="p-3 rounded-xl bg-white border border-[#DCE3EC] text-xs space-y-1.5">' +
+                        '<div class="flex items-center justify-between">' +
+                          '<span class="font-bold text-[#08385F]">Key #' + (idx + 1) + ' (' + escapeHtml(cert.use.toUpperCase()) + ')</span>' +
+                          '<span class="font-mono text-[11px] px-2 py-0.5 rounded bg-[#EDF7E3] text-[#1F4A05] font-bold">~' + cert.approxBits + '-bit · ' + escapeHtml(cert.digestAlg || 'SHA-256') + '</span>' +
+                        '</div>' +
+                        '<code class="block p-2 rounded bg-[#F1F4F8] text-[11px] text-[#404040] break-all">' + escapeHtml(cert.pemPreview) + '</code>' +
+                      '</div>';
+                    }).join('') + '</div>'
+                  : '<p class="text-xs text-[#596778]">No certificates declared.</p>') +
+              '</div>' +
+            '</div>';
+        } else if (state.drawerTab === 'compliance') {
+          const allCats = [].concat(ent.entityCategories || [], ent.assuranceCertifications || []);
+          const catsBlock = allCats.length
+            ? '<div class="space-y-2">' + allCats.map(function (uri) {
+                const meta = CATEGORY_META[uri];
+                return '<div class="p-3 rounded-xl bg-white border border-[#DCE3EC]">' +
+                  '<div class="font-bold text-xs text-[#08385F]">' + escapeHtml(meta ? meta.label : uri) + '</div>' +
+                  '<div class="font-mono text-[11px] text-[#596778] break-all mt-0.5">' + escapeHtml(uri) + '</div>' +
+                  (meta ? '<p class="text-xs text-[#404040] mt-1">' + escapeHtml(meta.desc) + '</p>' : '') +
+                '</div>';
+              }).join('') + '</div>'
+            : '<p class="text-xs text-[#596778]">No entity categories or assurance certifications declared.</p>';
+
+          const reqAttrsBlock = (ent.requestedAttributes && ent.requestedAttributes.length)
+            ? '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">Requested Attributes</h3>' +
+                '<div class="divide-y divide-[#DCE3EC] bg-white rounded-xl border border-[#DCE3EC] overflow-hidden">' +
+                  ent.requestedAttributes.map(function (attr) {
+                    return '<div class="p-3 flex items-center justify-between gap-2 text-xs">' +
+                      '<div><div class="font-bold text-[#08385F]">' + escapeHtml(attr.friendlyName) + '</div><div class="font-mono text-[11px] text-[#596778]">' + escapeHtml(attr.name) + '</div></div>' +
+                      '<span class="px-2 py-0.5 rounded font-bold ' + (attr.isRequired ? 'bg-[#FEF3C7] text-[#78350F]' : 'bg-[#F1F4F8] text-[#404040]') + '">' + (attr.isRequired ? 'Required' : 'Optional') + '</span>' +
+                    '</div>';
+                  }).join('') +
+                '</div>' +
+              '</div>'
+            : '';
+
+          container.innerHTML =
+            '<div class="space-y-4">' +
+              '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">Entity Categories &amp; Assurance Profiles</h3>' +
+                catsBlock +
+              '</div>' +
+              reqAttrsBlock +
+            '</div>';
+        } else if (state.drawerTab === 'contacts') {
+          const contactsBlock = (ent.contacts && ent.contacts.length)
+            ? '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' + ent.contacts.map(function (c) {
+                return '<div class="p-3 rounded-xl bg-white border border-[#DCE3EC] text-xs">' +
+                  '<span class="inline-block px-2 py-0.5 rounded uppercase text-[10px] font-bold bg-[#EBF4FC] text-[#08385F]">' + escapeHtml(c.type) + '</span>' +
+                  '<div class="font-bold text-[#08385F] mt-1.5">' + escapeHtml(c.name) + '</div>' +
+                  '<div class="font-mono text-[#106EBC] mt-0.5 break-all">' + escapeHtml(c.email || 'No email') + '</div>' +
+                '</div>';
+              }).join('') + '</div>'
+            : '<p class="text-xs text-[#596778]">No contact persons listed.</p>';
+
+          const feedsBlock = (ent.memberships || []).map(function (m) {
+            return '<div class="p-3 rounded-xl bg-white border border-[#DCE3EC] text-xs flex items-center justify-between">' +
+              '<span class="font-bold text-[#08385F]">' + escapeHtml(m.name) + '</span>' +
+              '<span class="px-2 py-0.5 rounded bg-[#EDF7E3] text-[#1F4A05] font-semibold">Present</span>' +
+            '</div>';
+          }).join('');
+
+          container.innerHTML =
+            '<div class="space-y-4">' +
+              '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">Contact Persons</h3>' +
+                contactsBlock +
+              '</div>' +
+              '<div class="bg-[#F1F4F8] rounded-xl border border-[#DCE3EC] p-4 space-y-2.5">' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-[#08385F]">Active Federation Feeds</h3>' +
+                '<div class="space-y-2">' + feedsBlock + '</div>' +
+              '</div>' +
+            '</div>';
+        }
+      }
+
+      // =========================================================================
+      // 8. CLEAN METADATA FEEDS CONFIGURATION MODAL
+      // =========================================================================
+      function renderDraftFeedsList() {
+        const list = document.getElementById('feedsConfigList');
+        if (!state.draftFeeds.length) {
+          list.innerHTML = '<div class="p-6 rounded-xl border border-dashed border-[#DCE3EC] text-center text-xs text-[#596778]">No federation feeds configured. Click "+ Add Feed" above to add one.</div>';
+          return;
+        }
+
+        list.innerHTML = state.draftFeeds.map(function (f, idx) {
+          const rowOpacity = f.enabled ? 'bg-white border-[#DCE3EC]' : 'bg-[#F1F4F8]/70 border-[#DCE3EC]/80 opacity-75';
+          const toggleBg = f.enabled ? 'bg-[#106EBC]' : 'bg-[#CBD5E1]';
+          const toggleKnob = f.enabled ? 'translate-x-5' : 'translate-x-0.5';
+
+          return (
+            '<div class="p-3.5 rounded-xl border ' + rowOpacity + ' transition-all" data-draft-idx="' + idx + '">' +
+              '<div class="flex flex-col sm:flex-row sm:items-center gap-3">' +
+
+                /* Enable/Disable Switch */
+                '<div class="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">' +
+                  '<button type="button" role="switch" aria-checked="' + (f.enabled ? 'true' : 'false') + '" aria-label="Enable ' + escapeHtml(f.name) + '" data-action="toggle" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 ease-in-out ' + toggleBg + '">' +
+                    '<span aria-hidden="true" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition duration-150 ease-in-out ' + toggleKnob + '"></span>' +
+                  '</button>' +
+                  '<span class="sm:hidden text-xs font-bold text-[#08385F]">' + (f.enabled ? 'Enabled' : 'Disabled') + '</span>' +
+                '</div>' +
+
+                /* Editable Name & Aggregate URL */
+                '<div class="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2.5 min-w-0">' +
+                  '<div class="sm:col-span-4">' +
+                    '<input type="text" value="' + escapeHtml(f.name) + '" aria-label="Federation Name" placeholder="Federation Name" data-field="name" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DCE3EC] bg-[#F1F4F8]/40 focus:bg-white text-xs font-bold text-[#08385F]" />' +
+                  '</div>' +
+                  '<div class="sm:col-span-8">' +
+                    '<input type="url" value="' + escapeHtml(f.url) + '" aria-label="Metadata Aggregate URL" placeholder="https://..." data-field="url" class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DCE3EC] bg-[#F1F4F8]/40 focus:bg-white font-mono text-xs text-[#08385F]" />' +
+                  '</div>' +
+                '</div>' +
+
+                /* Per-Feed Sync & Delete Actions */
+                '<div class="flex items-center justify-end gap-1.5 shrink-0">' +
+                  '<button type="button" data-action="sync-single" title="Sync this feed now" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold text-[#106EBC] bg-[#EBF4FC] hover:bg-[#106EBC] hover:text-white border border-[#A7CCE9] transition-colors">' +
+                    'Sync' +
+                  '</button>' +
+                  '<button type="button" data-action="delete" aria-label="Remove ' + escapeHtml(f.name) + '" title="Remove feed" class="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#596778] hover:text-red-700 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors">' +
+                    '<svg class="w-4 h-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                      '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />' +
+                    '</svg>' +
+                  '</button>' +
+                '</div>' +
+
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        // Wire row events cleanly
+        list.querySelectorAll('[data-draft-idx]').forEach(function (row) {
+          const idx = Number(row.getAttribute('data-draft-idx'));
+
+          row.querySelector('[data-field="name"]').addEventListener('input', function (e) {
+            state.draftFeeds[idx].name = e.target.value;
+          });
+
+          row.querySelector('[data-field="url"]').addEventListener('input', function (e) {
+            state.draftFeeds[idx].url = e.target.value;
+          });
+
+          row.querySelector('[data-action="toggle"]').addEventListener('click', function () {
+            state.draftFeeds[idx].enabled = !state.draftFeeds[idx].enabled;
+            renderDraftFeedsList();
+          });
+
+          row.querySelector('[data-action="delete"]').addEventListener('click', function () {
+            state.draftFeeds.splice(idx, 1);
+            renderDraftFeedsList();
+          });
+
+          row.querySelector('[data-action="sync-single"]').addEventListener('click', async function () {
+            state.draftFeeds[idx].enabled = true;
+            await commitDraftFeedsToConfig();
+            const targetFeed = state.feedsConfig.find(function (f) { return f.id === state.draftFeeds[idx].id; });
+            closeFeedsModal();
+            if (targetFeed) syncFeeds([targetFeed]);
+          });
+        });
+      }
+
+      function openFeedsModal() {
+        state.lastFocusedElement = document.activeElement;
+        state.resetConfirmPending = false;
+        document.getElementById('resetDefaultFeedsBtn').textContent = 'Reset Defaults';
+        document.getElementById('addFeedPanel').classList.add('hidden');
+        document.getElementById('newFeedNameInput').value = '';
+        document.getElementById('newFeedUrlInput').value = '';
+
+        // Clone current feeds into draft state
+        state.draftFeeds = JSON.parse(JSON.stringify(state.feedsConfig));
+        document.getElementById('corsProxyInput').value = state.corsProxy;
+        renderDraftFeedsList();
+
+        document.getElementById('feedsModalBackdrop').classList.remove('hidden');
+        document.getElementById('feedsModal').classList.remove('hidden');
+        document.getElementById('closeFeedsModalBtn').focus();
+      }
+
+      function closeFeedsModal() {
+        const modal = document.getElementById('feedsModal');
+        if (modal.classList.contains('hidden')) return;
+        document.getElementById('feedsModalBackdrop').classList.add('hidden');
+        modal.classList.add('hidden');
+        if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
+          state.lastFocusedElement.focus();
+        }
+      }
+
+      async function commitDraftFeedsToConfig() {
+        const previousIds = new Set(state.feedsConfig.map(function (f) { return f.id; }));
+        const cleaned = state.draftFeeds
+          .map(function (f) {
+            return {
+              id: f.id,
+              name: (f.name || '').trim() || 'Custom Federation',
+              url: (f.url || '').trim(),
+              enabled: Boolean(f.enabled)
+            };
+          })
+          .filter(function (f) { return Boolean(f.url); });
+
+        const nextIds = new Set(cleaned.map(function (f) { return f.id; }));
+        for (const oldId of previousIds) {
+          if (!nextIds.has(oldId)) {
+            await deleteFeedDataset(oldId);
+          }
+        }
+
+        state.feedsConfig = cleaned;
+        state.corsProxy = document.getElementById('corsProxyInput').value.trim();
+
+        try {
+          localStorage.setItem(LS_FEEDS_KEY, JSON.stringify(state.feedsConfig));
+          localStorage.setItem(LS_PROXY_KEY, state.corsProxy);
+        } catch (err) {}
+
+        state.feedDatasets = await loadAllFeedDatasets();
+        rebuildMergedIndex();
+      }
+
+      // =========================================================================
+      // 9. SYNC EXECUTION (Works on file:// and http(s)://)
+      // =========================================================================
+      function updateSyncProgressUI(pct, detail) {
+        document.getElementById('syncProgressBarFill').style.width = pct + '%';
+        document.getElementById('syncProgressBarWrapper').setAttribute('aria-valuenow', String(pct));
+        document.getElementById('syncProgressPct').textContent = pct + '%';
+        if (detail) document.getElementById('syncProgressDetail').textContent = detail;
+      }
+
+      async function syncFeeds(feedsToSync) {
+        if (state.isSyncing) return;
+        const targets = (feedsToSync || state.feedsConfig.filter(function (f) { return f.enabled; })).filter(function (f) { return Boolean(f.url); });
+        if (!targets.length) {
+          showToast('No Enabled Feeds', 'Enable at least one metadata feed in Configure Feeds.', 'info');
+          return;
+        }
+
+        state.isSyncing = true;
+        state.syncAborted = false;
+        const banner = document.getElementById('syncProgressBanner');
+        banner.classList.remove('hidden');
+
+        let succeeded = 0;
+        let failed = 0;
+
+        for (let i = 0; i < targets.length; i++) {
+          if (state.syncAborted) break;
+          const feed = targets[i];
+          document.getElementById('syncProgressTitle').textContent = 'Refreshing ' + feed.name + ' (' + (i + 1) + '/' + targets.length + ')';
+          updateSyncProgressUI(5, feed.url);
+
+          const effectiveUrl = state.corsProxy ? (state.corsProxy + encodeURIComponent(feed.url)) : feed.url;
+
+          try {
+            const entities = await fetchAndParseFeed(feed.id, effectiveUrl, updateSyncProgressUI);
+            if (state.syncAborted) break;
+            await saveFeedDataset(feed.id, feed.name, entities);
+            succeeded++;
+          } catch (err) {
+            failed++;
+          }
+        }
+
+        banner.classList.add('hidden');
+        state.isSyncing = false;
+
+        if (state.syncAborted) {
+          showToast('Sync Aborted', 'Metadata refresh stopped.', 'info');
+        } else if (succeeded > 0) {
+          state.feedDatasets = await loadAllFeedDatasets();
+          rebuildMergedIndex();
+          showToast('Metadata Updated', 'Refreshed ' + succeeded + ' enabled feed' + (succeeded === 1 ? '' : 's') + '.', 'success');
+        } else if (failed > 0) {
+          showToast('Fetch Blocked by CORS or Network', 'Direct browser fetch failed. Open Configure Feeds and add a CORS Proxy Prefix (e.g., https://corsproxy.io/?).', 'error');
+        }
+      }
+
+      // =========================================================================
+      // 10. TOASTS, FOCUS TRAP & INITIALIZATION
+      // =========================================================================
+      function showToast(title, message, variant) {
+        const type = variant || 'info';
+        const container = document.getElementById('toastContainer');
+        const borderClass = type === 'success'
+          ? 'border-[#8BC646] bg-white'
+          : (type === 'error' ? 'border-[#F59E0B] bg-white' : 'border-[#106EBC] bg-white');
+        const badgeClass = type === 'success'
+          ? 'bg-[#EDF7E3] text-[#1F4A05]'
+          : (type === 'error' ? 'bg-[#FEF3C7] text-[#78350F]' : 'bg-[#EBF4FC] text-[#08385F]');
+
+        const toast = document.createElement('div');
+        toast.className = 'pointer-events-auto rounded-xl border-l-4 ' + borderClass + ' border border-[#DCE3EC] p-3.5 shadow-xl text-xs';
+        toast.innerHTML =
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div>' +
+              '<span class="inline-block px-1.5 py-0.5 rounded font-bold text-[10px] uppercase ' + badgeClass + ' mb-1">' + escapeHtml(type) + '</span>' +
+              '<div class="font-bold text-[#08385F]">' + escapeHtml(title) + '</div>' +
+              '<p class="text-[#404040] mt-0.5 leading-relaxed">' + escapeHtml(message) + '</p>' +
+            '</div>' +
+            '<button type="button" aria-label="Dismiss notification" class="text-[#596778] hover:text-[#08385F] font-bold px-1">×</button>' +
+          '</div>';
+        toast.querySelector('button').addEventListener('click', function () { toast.remove(); });
+        container.appendChild(toast);
+        setTimeout(function () {
+          if (toast.parentNode) toast.remove();
+        }, 6000);
+      }
+
+      function trapFocus(containerEl, e) {
+        if (e.key !== 'Tab') return;
+        const focusables = Array.from(containerEl.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+          .filter(function (el) { return el.offsetParent !== null; });
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+
+      async function init() {
+        try {
+          const savedFeeds = JSON.parse(localStorage.getItem(LS_FEEDS_KEY) || 'null');
+          state.feedsConfig = Array.isArray(savedFeeds) && savedFeeds.length ? savedFeeds : JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+          state.corsProxy = localStorage.getItem(LS_PROXY_KEY) || '';
+        } catch (err) {
+          state.feedsConfig = JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+        }
+
+        let datasets = await loadAllFeedDatasets();
+        if (!datasets.length) {
+          const seedMap = buildSeedDatasets();
+          for (let i = 0; i < state.feedsConfig.length; i++) {
+            const f = state.feedsConfig[i];
+            if (seedMap[f.id] && seedMap[f.id].length) {
+              await saveFeedDataset(f.id, f.name, seedMap[f.id]);
+            }
+          }
+          datasets = await loadAllFeedDatasets();
+        }
+
+        state.feedDatasets = datasets;
+        rebuildMergedIndex();
+
+        // Directory search & filters
+        const searchInput = document.getElementById('entitySearchInput');
+        searchInput.addEventListener('input', function (e) {
+          state.filters.query = e.target.value;
+          applyFiltersAndSort();
+        });
+
+        ['Federation', 'Role', 'Category'].forEach(function (key) {
+          const el = document.getElementById('filter' + key);
+          if (el) {
+            el.addEventListener('change', function (e) {
+              state.filters[key.toLowerCase()] = e.target.value;
+              applyFiltersAndSort();
+            });
+          }
+        });
+
+        document.getElementById('resetFiltersEmptyBtn').addEventListener('click', function () {
+          state.filters = { query: '', role: 'all', federation: 'all', category: 'all' };
+          searchInput.value = '';
+          document.getElementById('filterFederation').value = 'all';
+          document.getElementById('filterRole').value = 'all';
+          document.getElementById('filterCategory').value = 'all';
+          applyFiltersAndSort();
+          searchInput.focus();
+        });
+
+        document.getElementById('openFeedsFromEmptyBtn').addEventListener('click', openFeedsModal);
+
+        // Table sorting
+        document.querySelectorAll('.sort-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const col = btn.getAttribute('data-sort');
+            if (state.sort.col === col) {
+              state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+              state.sort.col = col;
+              state.sort.dir = 'asc';
+            }
+            document.querySelectorAll('.sort-indicator').forEach(function (ind) {
+              const c = ind.getAttribute('data-col');
+              const th = ind.closest('th');
+              if (c === state.sort.col) {
+                ind.textContent = state.sort.dir === 'asc' ? '↑' : '↓';
+                ind.classList.add('text-[#106EBC]');
+                if (th) th.setAttribute('aria-sort', state.sort.dir === 'asc' ? 'ascending' : 'descending');
+              } else {
+                ind.textContent = '↕';
+                ind.classList.remove('text-[#106EBC]');
+                if (th) th.setAttribute('aria-sort', 'none');
+              }
+            });
+            applyFiltersAndSort();
+          });
+        });
+
+        // Pagination
+        document.getElementById('firstPageBtn').addEventListener('click', function () { state.page = 1; renderEntitiesTable(); });
+        document.getElementById('prevPageBtn').addEventListener('click', function () { state.page = Math.max(1, state.page - 1); renderEntitiesTable(); });
+        document.getElementById('nextPageBtn').addEventListener('click', function () { state.page++; renderEntitiesTable(); });
+        document.getElementById('lastPageBtn').addEventListener('click', function () {
+          state.page = Math.max(1, Math.ceil(state.filteredEntities.length / state.pageSize));
+          renderEntitiesTable();
+        });
+
+        // Entity Inspector Drawer
+        const drawer = document.getElementById('entityDrawer');
+        document.getElementById('closeDrawerBtn').addEventListener('click', closeEntityDrawer);
+        document.getElementById('drawerBackdrop').addEventListener('click', closeEntityDrawer);
+
+        document.querySelectorAll('.drawer-tab').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.drawerTab = btn.getAttribute('data-dtab');
+            updateDrawerTabButtons();
+            const ent = state.entityMap.get(state.selectedEntityId);
+            if (ent) renderDrawerBody(ent);
+          });
+        });
+
+        document.getElementById('copyEntityIdBtn').addEventListener('click', function () {
+          if (!state.selectedEntityId) return;
+          const temp = document.createElement('textarea');
+          temp.value = state.selectedEntityId;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+          showToast('Copied entityID', state.selectedEntityId, 'success');
+        });
+
+        // Configure Feeds Modal
+        const feedsModal = document.getElementById('feedsModal');
+        document.getElementById('openFeedsModalBtn').addEventListener('click', openFeedsModal);
+        document.getElementById('closeFeedsModalBtn').addEventListener('click', closeFeedsModal);
+        document.getElementById('cancelFeedsModalBtn').addEventListener('click', closeFeedsModal);
+        document.getElementById('feedsModalBackdrop').addEventListener('click', closeFeedsModal);
+
+        // "+ Add Feed" inline toggle
+        document.getElementById('toggleAddFeedPanelBtn').addEventListener('click', function () {
+          const panel = document.getElementById('addFeedPanel');
+          panel.classList.toggle('hidden');
+          if (!panel.classList.contains('hidden')) {
+            document.getElementById('newFeedNameInput').focus();
+          }
+        });
+
+        document.getElementById('cancelAddFeedBtn').addEventListener('click', function () {
+          document.getElementById('addFeedPanel').classList.add('hidden');
+        });
+
+        document.getElementById('confirmAddFeedBtn').addEventListener('click', function () {
+          const nameInput = document.getElementById('newFeedNameInput');
+          const urlInput = document.getElementById('newFeedUrlInput');
+          const name = nameInput.value.trim();
+          const url = urlInput.value.trim();
+
+          if (!url) {
+            showToast('URL Required', 'Enter a valid SAML metadata aggregate URL.', 'error');
+            urlInput.focus();
+            return;
+          }
+
+          const customId = 'custom_' + Date.now().toString(36);
+          state.draftFeeds.push({
+            id: customId,
+            name: name || 'Custom Federation',
+            url: url,
+            enabled: true
+          });
+
+          nameInput.value = '';
+          urlInput.value = '';
+          document.getElementById('addFeedPanel').classList.add('hidden');
+          renderDraftFeedsList();
+        });
+
+        // Quick-fill CORS proxy
+        document.getElementById('quickFillProxyBtn').addEventListener('click', function () {
+          const input = document.getElementById('corsProxyInput');
+          input.value = 'https://corsproxy.io/?';
+          input.focus();
+        });
+
+        // Save Only vs Save & Sync Enabled Feeds
+        document.getElementById('saveFeedsOnlyBtn').addEventListener('click', async function () {
+          await commitDraftFeedsToConfig();
+          closeFeedsModal();
+          showToast('Saved', 'Updated federation feed preferences.', 'success');
+        });
+
+        document.getElementById('saveAndSyncFeedsBtn').addEventListener('click', async function () {
+          await commitDraftFeedsToConfig();
+          closeFeedsModal();
+          syncFeeds();
+        });
+
+        // Reset Defaults (2-step confirm)
+        document.getElementById('resetDefaultFeedsBtn').addEventListener('click', async function () {
+          const btn = document.getElementById('resetDefaultFeedsBtn');
+          if (!state.resetConfirmPending) {
+            state.resetConfirmPending = true;
+            btn.textContent = 'Click Again to Confirm';
+            return;
+          }
+          state.resetConfirmPending = false;
+          state.feedsConfig = JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+          state.corsProxy = '';
+          try {
+            localStorage.setItem(LS_FEEDS_KEY, JSON.stringify(state.feedsConfig));
+            localStorage.removeItem(LS_PROXY_KEY);
+          } catch (err) {}
+
+          await clearAllFeedDatasets();
+          const seedMap = buildSeedDatasets();
+          for (let i = 0; i < state.feedsConfig.length; i++) {
+            const f = state.feedsConfig[i];
+            if (seedMap[f.id] && seedMap[f.id].length) {
+              await saveFeedDataset(f.id, f.name, seedMap[f.id]);
+            }
+          }
+          state.feedDatasets = await loadAllFeedDatasets();
+          rebuildMergedIndex();
+          closeFeedsModal();
+          showToast('Reset Complete', 'Restored default federation feeds and reference dataset.', 'success');
+        });
+
+        // Header Refresh All & Abort
+        document.getElementById('refreshAllBtn').addEventListener('click', function () { syncFeeds(); });
+        document.getElementById('abortSyncBtn').addEventListener('click', function () {
+          state.syncAborted = true;
+        });
+
+        // Keyboard shortcuts ('/' to focus search, 'Escape' to close modal/drawer)
+        document.addEventListener('keydown', function (e) {
+          if (!feedsModal.classList.contains('hidden')) {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              closeFeedsModal();
+              return;
+            }
+            trapFocus(feedsModal, e);
+            return;
+          }
+
+          if (!drawer.classList.contains('hidden')) {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              closeEntityDrawer();
+              return;
+            }
+            trapFocus(drawer, e);
+            return;
+          }
+
+          const tag = document.activeElement ? document.activeElement.tagName : '';
+          const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+          if (e.key === '/' && !isTyping) {
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
